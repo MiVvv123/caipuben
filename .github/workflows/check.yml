@@ -1,0 +1,17 @@
+name: Check
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check syntax and whitespace
+        run: |
+          git ls-files -z '*.js' '*.mjs' | xargs -0 -n1 node --check
+          git diff --check HEAD^ HEAD
+      - run: node --test
