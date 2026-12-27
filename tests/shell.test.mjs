@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { route } from '../route.mjs';
+import { route } from '../route.js';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url));
 const scope = 'https://example.org/caipuben/';
@@ -80,6 +80,6 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
   for (const [, path] of html.toString().matchAll(/(?:src|href)="(\.\/[^"]+)"/g)) {
     assert.deepEqual(await dispatch('fetch', path), read(path));
   }
-  assert.deepEqual(await dispatch('fetch', './route.mjs'), read('route.mjs'));
+  assert.deepEqual(await dispatch('fetch', './route.js'), read('route.js'));
   assert.equal(dispatch('fetch', 'https://api.github.com/user'), undefined);
 });
