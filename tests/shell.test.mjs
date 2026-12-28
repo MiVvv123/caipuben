@@ -81,5 +81,6 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
     assert.deepEqual(await dispatch('fetch', path), read(path));
   }
   assert.deepEqual(await dispatch('fetch', './route.js'), read('route.js'));
+  assert.deepEqual(await dispatch('fetch', './recipes.js'), read('recipes.js'));
   assert.equal(dispatch('fetch', 'https://api.github.com/user'), undefined);
 });

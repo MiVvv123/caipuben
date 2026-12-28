@@ -1,12 +1,94 @@
 import { route } from './route.js';
+import { indexedRecipes } from './recipes.js';
 
 const main = document.querySelector('main');
-function render() {
-  const hash = location.hash;
-  const { title, home } = route(hash);
-  const template = home ? 'home' : hash === '#/me' ? 'me' : 'pending';
+const recipes = indexedRecipes();
+
+function show(template, heading) {
   main.replaceChildren(document.getElementById(template).content.cloneNode(true));
-  if (template === 'pending') main.querySelector('h1').textContent = title;
+  if (heading) main.querySelector('h1').textContent = heading;
+}
+
+function showHome(rows) {
+  if (!rows.length) return show('home');
+  show('recipes');
+  const grid = main.querySelector('.grid');
+  for (const row of rows) {
+    const card = document.getElementById('card').content.firstElementChild.cloneNode(true);
+    card.href = `#/recipe/${row.id}`;
+    card.querySelector('strong').textContent = row.name;
+    grid.append(card);
+  }
+}
+
+async function saveChange(button, operation, destination) {
+  if (button.disabled) return;
+  const alert = main.querySelector('[role="alert"]');
+  button.disabled = true;
+  try {
+    await operation();
+    if (button.isConnected) location.replace(destination);
+    else if (!main.querySelector('form')) render();
+  } catch {
+    alert.textContent = '操作失败，请检查本机存储空间后重试。';
+    button.disabled = false;
+  }
+}
+
+function showEditor(title, row) {
+  show('editor', title);
+  const form = main.querySelector('form');
+  const input = form.elements.namedItem('name');
+  input.value = row?.name ?? '';
+  const back = row ? `#/recipe/${row.id}` : '#/';
+  form.querySelector('a').href = back;
+  form.onsubmit = event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (!name) {
+      form.querySelector('[role="alert"]').textContent = '请输入菜名';
+      input.focus();
+      return;
+    }
+    saveChange(form.querySelector('button'), () => row ? recipes.rename(row.id, name) : recipes.add(name), back);
+  };
+}
+
+function showDetail(row) {
+  show('detail', row.name);
+  main.querySelector('a').href = `#/recipe/${row.id}/edit`;
+  const button = main.querySelector('button');
+  button.onclick = () => {
+    if (confirm(`确定删除『${row.name}』吗？删除后无法恢复。`)) {
+      saveChange(button, () => recipes.remove(row.id), '#/');
+    }
+  };
+}
+
+let revision = 0;
+async function render() {
+  const current = ++revision;
+  const hash = location.hash;
+  const { title, home, id } = route(hash);
+  main.replaceChildren();
+  try {
+    if (home) {
+      const rows = await recipes.list();
+      if (current !== revision) return;
+      showHome(rows);
+    } else if (id) {
+      const row = await recipes.get(id);
+      if (current !== revision) return;
+      if (!row) show('message', '菜谱不存在');
+      else if (hash.endsWith('/edit')) showEditor(title, row);
+      else showDetail(row);
+    } else if (hash === '#/new') showEditor(title);
+    else if (hash === '#/me') show('me');
+    else show('pending', title);
+  } catch {
+    if (current !== revision) return;
+    show('message', '无法读取本机菜谱，请刷新重试。');
+  }
   document.title = home ? '菜谱本' : `${title} · 菜谱本`;
   for (const link of document.querySelectorAll('nav a')) {
     if (link.hash === (home ? '#/' : hash)) link.setAttribute('aria-current', 'page');

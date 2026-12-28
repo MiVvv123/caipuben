@@ -28,3 +28,12 @@ nav {
 }
 nav a { flex: 1; text-align: center; padding: 1rem 0; }
 nav a[aria-current] { color: #a43710; font-weight: bold; box-shadow: inset 0 3px #de571e; }
+main { overflow-wrap: anywhere; }
+.actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.card { background: #fffdf8; border-radius: 1rem; padding: .75rem; }
+.card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff5df; border-radius: .75rem; margin-bottom: .5rem; }
+button, input { font: inherit; color: inherit; border-radius: .75rem; padding: .75rem; }
+button { cursor: pointer; border: 0; background: #fffdf8; color: #992f16; }
+input { width: 100%; border: 1px solid #a97750; margin: .5rem 0; }
+[role="alert"] { color: #992f16; }
