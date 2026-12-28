@@ -12,8 +12,8 @@ test('哈希路由覆盖各页，未知地址回到首页', () => {
     '': '首页', '#/': '首页', '#/new': '新增菜谱', '#/order': '点菜模式',
     '#/orders': '点菜单', '#/me': '我', '#/settings': '设置', '#/recipe/': '首页',
   })) assert.equal(route(path).title, title);
-  assert.deepEqual(route('#/recipe/42'), { title: '菜谱详情', id: '42' });
-  assert.deepEqual(route('#/recipe/42/edit'), { title: '编辑菜谱', id: '42' });
+  assert.deepEqual(route('#/recipe/42'), { title: '菜谱详情', id: '42', editing: false });
+  assert.deepEqual(route('#/recipe/42/edit'), { title: '编辑菜谱', id: '42', editing: true });
 });
 
 test('独立窗口从项目目录启动，图标尺寸与声明一致', () => {

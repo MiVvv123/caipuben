@@ -1,5 +1,5 @@
-import { route } from './route.js';
-import { indexedRecipes } from './recipes.js';
+import { recipePath, route } from './route.js';
+import { indexedRecipes, recipeName } from './recipes.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
@@ -15,7 +15,7 @@ function showHome(rows) {
   const grid = main.querySelector('.grid');
   for (const row of rows) {
     const card = document.getElementById('card').content.firstElementChild.cloneNode(true);
-    card.href = `#/recipe/${row.id}`;
+    card.href = recipePath(row.id);
     card.querySelector('strong').textContent = row.name;
     grid.append(card);
   }
@@ -40,13 +40,15 @@ function showEditor(title, row) {
   const form = main.querySelector('form');
   const input = form.elements.namedItem('name');
   input.value = row?.name ?? '';
-  const back = row ? `#/recipe/${row.id}` : '#/';
+  const back = row ? recipePath(row.id) : '#/';
   form.querySelector('a').href = back;
   form.onsubmit = event => {
     event.preventDefault();
-    const name = input.value.trim();
-    if (!name) {
-      form.querySelector('[role="alert"]').textContent = '请输入菜名';
+    let name;
+    try {
+      name = recipeName(input.value);
+    } catch (error) {
+      form.querySelector('[role="alert"]').textContent = error.message;
       input.focus();
       return;
     }
@@ -56,7 +58,7 @@ function showEditor(title, row) {
 
 function showDetail(row) {
   show('detail', row.name);
-  main.querySelector('a').href = `#/recipe/${row.id}/edit`;
+  main.querySelector('a').href = `${recipePath(row.id)}/edit`;
   const button = main.querySelector('button');
   button.onclick = () => {
     if (confirm(`确定删除『${row.name}』吗？删除后无法恢复。`)) {
@@ -69,7 +71,7 @@ let revision = 0;
 async function render() {
   const current = ++revision;
   const hash = location.hash;
-  const { title, home, id } = route(hash);
+  const { title, home, id, editing } = route(hash);
   main.replaceChildren();
   try {
     if (home) {
@@ -80,7 +82,7 @@ async function render() {
       const row = await recipes.get(id);
       if (current !== revision) return;
       if (!row) show('message', '菜谱不存在');
-      else if (hash.endsWith('/edit')) showEditor(title, row);
+      else if (editing) showEditor(title, row);
       else showDetail(row);
     } else if (hash === '#/new') showEditor(title);
     else if (hash === '#/me') show('me');

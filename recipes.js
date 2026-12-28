@@ -1,4 +1,4 @@
-function recipeName(value) {
+export function recipeName(value) {
   const name = value.trim();
   if (!name) throw new Error('请输入菜名');
   return name;

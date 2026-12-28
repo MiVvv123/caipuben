@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = `caipuben:${scope}:`;
-const version = `${prefix}v3`;
+const version = `${prefix}v4`;
 const assets = [
   './', './index.html', './style.css', './app.js', './route.js', './recipes.js', './app.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
