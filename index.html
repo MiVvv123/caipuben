@@ -28,6 +28,29 @@
       <a class="primary" href="#/new">新增菜谱</a>
     </section>
   </template>
+  <template id="recipes">
+    <div class="actions"><h1>全部菜谱</h1><a class="primary" href="#/new">新增菜谱</a></div>
+    <div class="grid"></div>
+  </template>
+  <template id="card">
+    <a class="card"><img src="./icons/icon-192.png" alt=""><strong></strong></a>
+  </template>
+  <template id="editor">
+    <h1></h1>
+    <form novalidate>
+      <label>菜名<input name="name" required></label>
+      <p role="alert"></p>
+      <div class="actions"><button class="primary">保存</button><a>取消</a></div>
+    </form>
+  </template>
+  <template id="detail">
+    <h1></h1>
+    <div class="actions"><a class="primary">编辑菜谱</a><button>删除菜谱</button></div>
+    <p role="alert"></p>
+  </template>
+  <template id="message">
+    <h1></h1><a class="primary" href="#/">返回首页</a>
+  </template>
   <template id="me">
     <h1>我</h1>
     <a class="row" href="#/orders">点菜单</a>
