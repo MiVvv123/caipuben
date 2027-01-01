@@ -3,6 +3,7 @@ import { indexedRecipes, recipeName } from './recipes.js';
 import { watchUpdates } from './updates.js';
 import { tags } from './fields.js';
 import { editFields, showFields } from './recipe-view.js';
+import { showNotes } from './note-view.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
@@ -28,21 +29,27 @@ function showHome(rows) {
   }
 }
 
-async function saveChange(button, operation, destination) {
-  if (button.disabled) return;
-  const alert = main.querySelector('[role="alert"]');
-  button.disabled = true;
+async function trackWrite(operation) {
   writes++;
   try {
-    await operation();
+    return await operation();
+  } finally {
+    writes--;
+    resumeUpdate();
+  }
+}
+
+async function saveChange(button, operation, destination) {
+  if (button.disabled) return;
+  const alert = main.querySelector(':scope > [role="alert"], form [role="alert"]');
+  button.disabled = true;
+  try {
+    await trackWrite(operation);
     if (button.isConnected) location.replace(destination);
     else if (!main.querySelector('form')) render();
   } catch {
     alert.textContent = '操作失败，请检查本机存储空间后重试。';
     button.disabled = false;
-  } finally {
-    writes--;
-    resumeUpdate();
   }
 }
 
@@ -72,9 +79,10 @@ function showEditor(title, row, available) {
 
 function showDetail(row) {
   show('detail', row.name);
-  main.querySelector('.actions a').href = `${recipePath(row.id)}/edit`;
+  main.querySelector('.recipe-actions a').href = `${recipePath(row.id)}/edit`;
   showFields(main.querySelector('.fields'), row);
-  const button = main.querySelector('button');
+  showNotes(main.querySelector('.notes'), row, recipes, trackWrite, resumeUpdate);
+  const button = main.querySelector('.recipe-actions button');
   button.onclick = () => {
     if (confirm(`确定删除『${row.name}』吗？删除后无法恢复。`)) {
       saveChange(button, () => recipes.remove(row.id), '#/');

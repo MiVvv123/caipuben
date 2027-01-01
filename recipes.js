@@ -1,4 +1,5 @@
 import { recipeFields } from './fields.js';
+import { saveNote } from './notes.js';
 
 export function recipeName(value) {
   const name = value.trim();
@@ -14,9 +15,24 @@ function create(name, latest, fields) {
   };
 }
 
-function update(recipe, name, fields) {
+function edits(modify) {
+  return {
+    update(id, name, fields) {
+      const values = recipeFields(fields);
+      return modify(id, () => ({ ...values, name: recipeName(name) }));
+    },
+    saveNote(id, { id: noteId, date, text }) {
+      return modify(id, row => ({ notes: saveNote(row.notes, { id: noteId, date, text }) }));
+    },
+    removeNote(id, noteId) {
+      return modify(id, row => ({ notes: row.notes.filter(note => note.id !== noteId) }));
+    },
+  };
+}
+
+function changed(recipe, patch) {
   if (!recipe) throw new Error('菜谱不存在');
-  return { ...recipe, ...fields, name: recipeName(name), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
+  return { ...recipe, ...patch(recipe), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
 }
 
 export function memoryRecipes(initial = []) {
@@ -33,7 +49,7 @@ export function memoryRecipes(initial = []) {
       for (const row of rows.values()) latest = Math.max(latest, row.createdAt);
       return save(create(name, latest, recipeFields(fields)));
     },
-    async update(id, name, fields) { return save(update(rows.get(id), name, recipeFields(fields))); },
+    ...edits(async (id, patch) => save(changed(rows.get(id), patch))),
     async remove(id) { rows.delete(id); },
   };
 }
@@ -89,14 +105,11 @@ export function indexedRecipes() {
         return row;
       });
     },
-    update(id, name, fields) {
-      const values = recipeFields(fields);
-      return run('readwrite', async store => {
-        const row = update(await result(store.get(id)), name, values);
-        await result(store.put(row));
-        return row;
-      });
-    },
+    ...edits((id, patch) => run('readwrite', async store => {
+      const row = changed(await result(store.get(id)), patch);
+      await result(store.put(row));
+      return row;
+    })),
     remove: id => run('readwrite', store => result(store.delete(id))),
   };
 }
