@@ -1,6 +1,8 @@
 import { recipePath, route } from './route.js';
 import { indexedRecipes, recipeName } from './recipes.js';
 import { watchUpdates } from './updates.js';
+import { tags } from './fields.js';
+import { editFields, showFields } from './recipe-view.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
@@ -44,11 +46,12 @@ async function saveChange(button, operation, destination) {
   }
 }
 
-function showEditor(title, row) {
+function showEditor(title, row, available) {
   show('editor', title);
   const form = main.querySelector('form');
   const input = form.elements.namedItem('name');
   input.value = row?.name ?? '';
+  const readFields = editFields(form, row, available);
   const back = row ? recipePath(row.id) : '#/';
   form.querySelector('a').href = back;
   form.onsubmit = event => {
@@ -61,13 +64,16 @@ function showEditor(title, row) {
       input.focus();
       return;
     }
-    saveChange(form.querySelector('button'), () => row ? recipes.rename(row.id, name) : recipes.add(name), back);
+    const fields = readFields();
+    saveChange(form.querySelector('[type="submit"]'),
+      () => row ? recipes.update(row.id, name, fields) : recipes.add(name, fields), back);
   };
 }
 
 function showDetail(row) {
   show('detail', row.name);
-  main.querySelector('a').href = `${recipePath(row.id)}/edit`;
+  main.querySelector('.actions a').href = `${recipePath(row.id)}/edit`;
+  showFields(main.querySelector('.fields'), row);
   const button = main.querySelector('button');
   button.onclick = () => {
     if (confirm(`确定删除『${row.name}』吗？删除后无法恢复。`)) {
@@ -87,14 +93,18 @@ async function render() {
       const rows = await recipes.list();
       if (current !== revision) return;
       showHome(rows);
+    } else if (editing || hash === '#/new') {
+      const rows = await recipes.list();
+      if (current !== revision) return;
+      const row = rows.find(item => item.id === id);
+      if (editing && !row) show('message', '菜谱不存在');
+      else showEditor(title, row, tags(rows.flatMap(item => item.tagList)));
     } else if (id) {
       const row = await recipes.get(id);
       if (current !== revision) return;
       if (!row) show('message', '菜谱不存在');
-      else if (editing) showEditor(title, row);
       else showDetail(row);
-    } else if (hash === '#/new') showEditor(title);
-    else if (hash === '#/me') show('me');
+    } else if (hash === '#/me') show('me');
     else show('pending', title);
   } catch {
     if (current !== revision) return;

@@ -39,12 +39,43 @@
     <h1></h1>
     <form novalidate>
       <label>菜名<input name="name" required></label>
+      <label>来源链接<input name="sourceUrl" type="url" placeholder="https://" aria-describedby="source-warning"></label>
+      <p id="source-warning" role="status" hidden>链接无效，保存时将忽略本次链接修改。</p>
+      <section>
+        <h2>标签</h2>
+        <div class="chips selected"></div>
+        <div class="tag-entry"><input name="tag" aria-label="标签" autocomplete="off" enterkeyhint="done"><button type="button">添加</button></div>
+        <div class="chips suggestions"></div>
+      </section>
+      <section>
+        <h2>食材</h2><div class="ingredients"></div>
+        <button type="button" class="add-ingredient">添加食材</button>
+      </section>
+      <section>
+        <h2>做法步骤</h2><ol class="steps"></ol>
+        <button type="button" class="add-step">添加步骤</button>
+      </section>
       <p role="alert"></p>
-      <div class="actions"><button class="primary">保存</button><a>取消</a></div>
+      <div class="actions"><button type="submit" class="primary">保存</button><a>取消</a></div>
     </form>
+  </template>
+  <template id="ingredient">
+    <div class="ingredient">
+      <input aria-label="食材名称" placeholder="名称"><input aria-label="食材用量" placeholder="用量">
+      <button type="button">删除</button>
+    </div>
+  </template>
+  <template id="step">
+    <li>
+      <textarea rows="2" aria-label="做法步骤"></textarea>
+      <button type="button" class="up">上移</button>
+      <button type="button" class="down">下移</button>
+      <button type="button" class="remove">删除</button>
+    </li>
   </template>
   <template id="detail">
     <h1></h1>
+    <div class="fields"></div>
     <div class="actions"><a class="primary">编辑菜谱</a><button>删除菜谱</button></div>
     <p role="alert"></p>
   </template>
@@ -55,7 +86,7 @@
     <h1>我</h1>
     <a class="row" href="#/orders">点菜单</a>
     <a class="row" href="#/settings">设置</a>
-    <p>当前版本 <span id="release">v5</span> · <a href="./update.html">修复更新</a></p>
+    <p>当前版本 <span id="release">v6</span> · <a href="./update.html">修复更新</a></p>
   </template>
   <template id="pending">
     <h1></h1>

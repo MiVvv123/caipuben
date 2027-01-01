@@ -84,6 +84,9 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
   assert.deepEqual(await dispatch('fetch', './route.js'), read('route.js'));
   assert.deepEqual(await dispatch('fetch', './recipes.js'), read('recipes.js'));
   assert.deepEqual(await dispatch('fetch', './updates.js'), read('updates.js'));
+  for (const path of ['./fields.js', './recipe-view.js']) {
+    assert.deepEqual(await dispatch('fetch', path), read(path));
+  }
   assert.equal(dispatch('fetch', './update.html'), undefined);
   let release;
   dispatch('message', './', { data: { type: 'shell-version' }, source: { postMessage: data => { release = data.release; } } });
