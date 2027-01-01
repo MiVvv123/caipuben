@@ -1,0 +1,94 @@
+import { backupSchedule } from './backup-schedule.js';
+import { github, validateTarget } from './github.js';
+import { uploadSnapshot } from './upload.js';
+
+const key = 'caipuben.backup';
+const defaults = { owner: '', repo: '', token: '', enabled: false, status: '未备份', reason: '', lastSuccess: 0 };
+
+export function backupService(recipes, environment = globalThis) {
+  const listeners = new Set();
+  let controller = new AbortController();
+  let state = load();
+
+  function load() {
+    try {
+      return { ...defaults, ...JSON.parse(environment.localStorage.getItem(key)) };
+    } catch {
+      return { ...defaults };
+    }
+  }
+
+  function write(next, required = false) {
+    try {
+      environment.localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      if (required) throw Error('无法保存备份设置，请检查浏览器存储权限和空间。');
+    }
+    state = next;
+    for (const listener of listeners) listener();
+  }
+  const read = () => ({ ...state });
+  const patch = values => write({ ...state, ...values });
+  const client = () => github(state, { fetch: environment.fetch, signal: controller.signal });
+  const schedule = backupSchedule({ read, patch, upload });
+
+  async function upload() {
+    const { signal } = controller;
+    const run = async () => {
+      if (signal.aborted) return;
+      const api = client();
+      const snapshot = await recipes.snapshot();
+      const checkpoint = await uploadSnapshot(api, snapshot, state.checkpoint);
+      if (!signal.aborted) patch({ checkpoint });
+    };
+    const locks = environment.navigator?.locks;
+    return locks ? locks.request(key, run) : run();
+  }
+
+  function cancel() {
+    schedule.cancel();
+    controller.abort();
+    controller = new AbortController();
+  }
+
+  function configure({ owner, repo, token, enabled }) {
+    const target = { owner, repo, token, enabled };
+    validateTarget(target);
+    const same = owner === state.owner && repo === state.repo;
+    if (same && token === state.token && enabled === state.enabled) return;
+    const next = { ...defaults, ...target };
+    if (same) Object.assign(next, { checkpoint: state.checkpoint, lastSuccess: state.lastSuccess });
+    write(next, true);
+    cancel();
+    schedule.start();
+  }
+
+  function clear() {
+    const { owner, repo, checkpoint, lastSuccess } = state;
+    const next = { ...defaults, owner, repo, checkpoint, lastSuccess };
+    try {
+      environment.localStorage.removeItem(key);
+    } catch {
+      throw Error('无法清除令牌，请检查浏览器存储权限。');
+    }
+    cancel();
+    write(next);
+  }
+
+  environment.window?.addEventListener('storage', event => {
+    if (event.key !== key && event.key !== null) return;
+    const next = load();
+    if (next.owner !== state.owner || next.repo !== state.repo || next.token !== state.token || next.enabled !== state.enabled) cancel();
+    state = next;
+    for (const listener of listeners) listener();
+    if (state.status !== '备份中') schedule.start();
+  });
+  schedule.start();
+  return {
+    read, configure, clear, test: () => client().connect(), manual: schedule.manual, changed: schedule.changed,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

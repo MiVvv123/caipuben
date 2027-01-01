@@ -135,7 +135,7 @@
     <h1>我</h1>
     <a class="row" href="#/orders">点菜单</a>
     <a class="row" href="#/settings">设置</a>
-    <p>当前版本 <span id="release">v10</span> · <a href="./update.html">修复更新</a></p>
+    <p>当前版本 <span id="release">v11</span> · <a href="./update.html">修复更新</a></p>
   </template>
   <template id="order">
     <h1>点菜模式</h1>
@@ -176,6 +176,28 @@
   <template id="settings">
     <h1>设置</h1>
     <p class="usage">暂时无法估算本地存储占用</p>
+    <section class="backup">
+      <h2>GitHub 私有备份</h2>
+      <p class="backup-state" role="status"></p>
+      <p>请先创建私有仓库并添加 README 初始化。创建细粒度访问令牌（token）时，只授权这个仓库，仓库内容（Contents）权限选“读写”。</p>
+      <p>token 会明文保存在本机浏览器中，同站点脚本可读取。请勿在共享设备上保存。</p>
+      <form autocomplete="off">
+        <label>仓库所有者<input name="owner" autocapitalize="none" spellcheck="false" placeholder="GitHub 用户名或组织名"></label>
+        <label>仓库名<input name="repo" autocapitalize="none" spellcheck="false" placeholder="例如 my-recipes"></label>
+        <label>访问令牌（token）<input type="password" autocomplete="off" aria-describedby="token-help"></label>
+        <p id="token-help">留空保留已保存的 token。更换所有者或仓库时，请重新输入。</p>
+        <label class="automatic"><input type="checkbox" name="enabled">开启自动备份</label>
+        <p>测试连接和立即备份都会先保存以上配置。</p>
+        <div class="actions">
+          <button type="submit" class="primary">保存配置</button>
+          <button type="button" class="test">测试连接</button>
+          <button type="button" class="manual">立即备份</button>
+          <button type="button" class="clear">清除 token</button>
+        </div>
+        <p role="status"></p>
+        <p role="alert"></p>
+      </form>
+    </section>
   </template>
   <template id="pending">
     <h1></h1>
