@@ -8,9 +8,13 @@ import { editPhotos, showGallery } from './photo-view.js';
 import { PhotoConflict } from './photos.js';
 import { browseHome, resetFilters } from './home.js';
 import { chooseDishes, receipt, showHistory } from './order-view.js';
+import { backupService } from './backup.js';
+import { showBackup } from './backup-view.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
+const backup = backupService(recipes);
+let unsubscribeBackup;
 let writes = 0;
 const resumeUpdate = watchUpdates(navigator.serviceWorker,
   () => writes > 0 || main.querySelector('form, .receipt'), () => location.reload(),
@@ -26,7 +30,9 @@ let stopCarousel;
 async function trackWrite(operation) {
   writes++;
   try {
-    return await operation();
+    const saved = await operation();
+    backup.changed();
+    return saved;
   } finally {
     writes--;
     resumeUpdate();
@@ -105,6 +111,8 @@ async function render() {
   const hash = location.hash;
   const { title, home, id, editing } = route(hash);
   stopCarousel?.();
+  unsubscribeBackup?.();
+  unsubscribeBackup = undefined;
   stopCarousel = undefined;
   main.replaceChildren();
   try {
@@ -148,6 +156,7 @@ async function render() {
     else if (hash === '#/settings') {
       show('settings');
       showUsage(main.querySelector('.usage'));
+      unsubscribeBackup = showBackup(main.querySelector('.backup'), backup);
     } else show('pending', title);
   } catch {
     if (current !== revision) return;

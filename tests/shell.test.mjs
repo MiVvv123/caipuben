@@ -88,6 +88,9 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
     assert.deepEqual(await dispatch('fetch', path), read(path));
   }
   assert.equal(dispatch('fetch', './update.html'), undefined);
+  for (const path of ['./backup.js', './backup-view.js', './backup-schedule.js', './github.js', './upload.js']) {
+    assert.deepEqual(await dispatch('fetch', path), read(path));
+  }
   let release;
   dispatch('message', './', { data: { type: 'shell-version' }, source: { postMessage: data => { release = data.release; } } });
   assert.ok(current.endsWith(`:${release}`));

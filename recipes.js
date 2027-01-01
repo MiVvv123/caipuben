@@ -63,6 +63,9 @@ export function memoryRecipes(initial = [], initialImages = [], initialOrders = 
     for (const id of orphanIds([...rows.values()], [...images.keys()])) images.delete(id);
   }
   return {
+    async snapshot() {
+      return structuredClone({ recipes: [...rows.values()], images: [...images.values()], orders: [...orders.values()] });
+    },
     async orders() { return structuredClone([...orders.values()]).sort(newestFirst); },
     async submitOrder(selection, details) {
       const order = timestampOrder(makeOrder(selection, details), orders.values());
@@ -142,6 +145,10 @@ export function indexedRecipes() {
   }
 
   return {
+    snapshot: () => run('readonly', async (...stores) => {
+      const [recipes, images, orders] = await Promise.all(stores.map(store => result(store.getAll())));
+      return { recipes, images, orders };
+    }, ['recipes', 'images', 'orders']),
     orders: () => run('readonly', async store => {
       const rows = await result(store.getAll());
       return rows.sort(newestFirst);
