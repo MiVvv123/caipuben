@@ -1,5 +1,9 @@
 import { localDate, newestFirst, noteError } from './notes.js';
 
+function cloneRoot(id) {
+  return document.getElementById(id).content.firstElementChild.cloneNode(true);
+}
+
 export function showNotes(section, recipe, recipes, trackWrite, resumeUpdate) {
   const write = section.querySelector('.write-note');
   const editor = section.querySelector('.note-editor');
@@ -18,9 +22,13 @@ export function showNotes(section, recipe, recipes, trackWrite, resumeUpdate) {
     resumeUpdate();
   }
 
+  function setEditorDisabled(disabled) {
+    for (const input of editor.querySelectorAll('input, textarea, button')) input.disabled = disabled;
+  }
+
   async function commit(operation) {
     lock(true);
-    for (const input of editor.querySelectorAll('input, textarea, button')) input.disabled = true;
+    setEditorDisabled(true);
     try {
       const saved = await trackWrite(operation);
       if (!section.isConnected) return;
@@ -28,7 +36,7 @@ export function showNotes(section, recipe, recipes, trackWrite, resumeUpdate) {
       close();
     } catch {
       alert.textContent = '心得操作失败，请重试。';
-      for (const input of editor.querySelectorAll('input, textarea, button')) input.disabled = false;
+      setEditorDisabled(false);
       if (!editor.childElementCount) lock(false);
     }
   }
@@ -36,7 +44,7 @@ export function showNotes(section, recipe, recipes, trackWrite, resumeUpdate) {
   function edit(note) {
     lock(true);
     alert.textContent = '';
-    const form = document.getElementById('note-editor').content.firstElementChild.cloneNode(true);
+    const form = cloneRoot('note-editor');
     const { date, text } = form.elements;
     date.value = note?.date ?? localDate();
     text.value = note?.text ?? '';
@@ -54,7 +62,7 @@ export function showNotes(section, recipe, recipes, trackWrite, resumeUpdate) {
   function display(notes) {
     list.replaceChildren();
     for (const note of newestFirst(notes)) {
-      const item = document.getElementById('note').content.firstElementChild.cloneNode(true);
+      const item = cloneRoot('note');
       item.querySelector('time').textContent = note.date;
       item.querySelector('p').textContent = note.text;
       item.querySelector('.edit-note').onclick = () => edit(note);
