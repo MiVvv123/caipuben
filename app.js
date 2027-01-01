@@ -4,8 +4,9 @@ import { watchUpdates } from './updates.js';
 import { tags } from './fields.js';
 import { editFields, showFields } from './recipe-view.js';
 import { showNotes } from './note-view.js';
-import { editPhotos, showGallery, showPhoto } from './photo-view.js';
+import { editPhotos, showGallery } from './photo-view.js';
 import { PhotoConflict } from './photos.js';
+import { browseHome, resetFilters } from './home.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
@@ -19,18 +20,7 @@ function show(template, heading) {
   if (heading) main.querySelector('h1').textContent = heading;
 }
 
-function showHome(rows) {
-  if (!rows.length) return show('home');
-  show('recipes');
-  const grid = main.querySelector('.grid');
-  for (const row of rows) {
-    const card = document.getElementById('card').content.firstElementChild.cloneNode(true);
-    card.href = recipePath(row.id);
-    card.querySelector('strong').textContent = row.name;
-    grid.append(card);
-    showPhoto(card.querySelector('img'), row.imageIds[0], recipes);
-  }
-}
+let stopCarousel;
 
 async function trackWrite(operation) {
   writes++;
@@ -79,9 +69,11 @@ function showEditor(title, row, available) {
     }
     const fields = readFields();
     const items = readPhotos();
-    saveChange(form.querySelector('[type="submit"]'),
-      () => row ? recipes.update(row.id, name, fields, { original: row.imageIds, items })
-        : recipes.add(name, fields, items), back);
+    saveChange(form.querySelector('[type="submit"]'), async () => {
+      if (row) return recipes.update(row.id, name, fields, { original: row.imageIds, items });
+      await recipes.add(name, fields, items);
+      resetFilters();
+    }, back);
   };
 }
 
@@ -111,13 +103,17 @@ async function render() {
   const current = ++revision;
   const hash = location.hash;
   const { title, home, id, editing } = route(hash);
+  stopCarousel?.();
+  stopCarousel = undefined;
   main.replaceChildren();
   try {
     if (home || editing || hash === '#/new') {
       const rows = await recipes.list();
       if (current !== revision) return;
-      if (home) showHome(rows);
-      else {
+      if (home) {
+        show(rows.length ? 'recipes' : 'home');
+        if (rows.length) stopCarousel = browseHome(main, rows, recipes);
+      } else {
         const row = editing ? rows.find(item => item.id === id) : undefined;
         if (editing && !row) show('message', '菜谱不存在');
         else showEditor(title, row, tags(rows.flatMap(item => item.tagList)));
