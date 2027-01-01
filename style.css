@@ -32,6 +32,19 @@ main { overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
 .card { background: #fffdf8; border-radius: 1rem; padding: .75rem; }
+.card small { display: block; color: #93451c; }
+.carousel { position: relative; overflow: hidden; height: clamp(14rem, 63vw, 21rem); perspective: 65rem; touch-action: pan-y pinch-zoom; user-select: none; margin: 0 -1.25rem 1rem; }
+.carousel .card { position: absolute; width: 72%; left: 50%; top: .4rem; bottom: .75rem; transform: translateX(-50%); box-shadow: 0 .25rem .75rem #7a45141c; overflow: hidden; }
+.carousel .card img { height: calc(100% - 3.75rem); object-fit: cover; }
+.carousel strong, .carousel small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.carousel strong { font-size: 1.15rem; }
+.search-bar { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; }
+.search-bar input { min-width: 0; }
+.search-bar select { font: inherit; color: inherit; padding: .75rem .35rem; border: 1px solid #a97750; border-radius: .75rem; background: #fffdf8; }
+.filters { display: flex; gap: .5rem; overflow-x: auto; }
+.filters button { flex: none; border-radius: 2rem; padding: .6rem 1rem; }
+.filters [aria-pressed="true"] { background: #ac390e; color: white; }
+.no-results { text-align: center; margin-top: 2rem; }
 .card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #fff5df; border-radius: .75rem; margin-bottom: .5rem; }
 button, input { font: inherit; color: inherit; border-radius: .75rem; padding: .75rem; }
 button { cursor: pointer; border: 0; background: #fffdf8; color: #992f16; }
