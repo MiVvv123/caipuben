@@ -51,6 +51,10 @@ function clone(id) {
   return document.getElementById(id).content.firstElementChild.cloneNode(true);
 }
 
+function ingredientInputs(item) {
+  return { food: item.querySelector('[name="food"]'), quantity: item.querySelector('[name="amount"]') };
+}
+
 export function editFields(form, row, available) {
   const source = form.elements.namedItem('sourceUrl');
   source.value = row?.sourceUrl ?? '';
@@ -63,7 +67,7 @@ export function editFields(form, row, available) {
 
   function addIngredient({ name = '', amount = '' } = {}) {
     const item = clone('ingredient');
-    const [food, quantity] = item.querySelectorAll('input');
+    const { food, quantity } = ingredientInputs(item);
     food.value = name;
     quantity.value = amount;
     item.querySelector('button').onclick = () => item.remove();
@@ -93,7 +97,7 @@ export function editFields(form, row, available) {
     sourceUrl: source.value,
     tagList: readTags(),
     ingredients: [...ingredients.children].map(item => {
-      const [food, quantity] = item.querySelectorAll('input');
+      const { food, quantity } = ingredientInputs(item);
       return { name: food.value, amount: quantity.value };
     }),
     steps: [...steps.querySelectorAll('textarea')].map(input => input.value),

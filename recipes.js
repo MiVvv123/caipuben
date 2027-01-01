@@ -33,7 +33,7 @@ export function memoryRecipes(initial = []) {
       for (const row of rows.values()) latest = Math.max(latest, row.createdAt);
       return save(create(name, latest, recipeFields(fields)));
     },
-    async update(id, name, fields) { return save(update(rows.get(id), name, fields && recipeFields(fields))); },
+    async update(id, name, fields) { return save(update(rows.get(id), name, recipeFields(fields))); },
     async remove(id) { rows.delete(id); },
   };
 }
@@ -90,7 +90,7 @@ export function indexedRecipes() {
       });
     },
     update(id, name, fields) {
-      const values = fields && recipeFields(fields);
+      const values = recipeFields(fields);
       return run('readwrite', async store => {
         const row = update(await result(store.get(id)), name, values);
         await result(store.put(row));

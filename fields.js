@@ -15,6 +15,7 @@ export function parseSource(value = '') {
     return null;
   }
   const host = url.hostname.replace(/\.$/, '');
+  if (host.split('.').includes('')) return null;
   for (const [domain, platform] of platforms) {
     if (host === domain || host.endsWith(`.${domain}`)) return { sourceUrl, sourcePlatform: platform };
   }
@@ -30,7 +31,10 @@ export function suggestions(available, selected, query) {
   return available.filter(tag => !selected.includes(tag) && tag.toLowerCase().includes(term));
 }
 
-export function recipeFields({ sourceUrl, tagList = [], ingredients = [], steps = [] }) {
+export function recipeFields(fields) {
+  // 仅改名时不替换其他字段；提交整个编辑表单时允许主动清空。
+  if (fields === undefined) return {};
+  const { sourceUrl, tagList = [], ingredients = [], steps = [] } = fields;
   return {
     ...parseSource(sourceUrl),
     tagList: tags(tagList),

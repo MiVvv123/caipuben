@@ -89,16 +89,15 @@ async function render() {
   const { title, home, id, editing } = route(hash);
   main.replaceChildren();
   try {
-    if (home) {
+    if (home || editing || hash === '#/new') {
       const rows = await recipes.list();
       if (current !== revision) return;
-      showHome(rows);
-    } else if (editing || hash === '#/new') {
-      const rows = await recipes.list();
-      if (current !== revision) return;
-      const row = rows.find(item => item.id === id);
-      if (editing && !row) show('message', '菜谱不存在');
-      else showEditor(title, row, tags(rows.flatMap(item => item.tagList)));
+      if (home) showHome(rows);
+      else {
+        const row = editing ? rows.find(item => item.id === id) : undefined;
+        if (editing && !row) show('message', '菜谱不存在');
+        else showEditor(title, row, tags(rows.flatMap(item => item.tagList)));
+      }
     } else if (id) {
       const row = await recipes.get(id);
       if (current !== revision) return;

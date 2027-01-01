@@ -9,7 +9,7 @@ test('来源按真实主机及子域识别，保留路径、参数和锚点', ()
     ['https://www.xiaohongshu.com/explore/1?foo=a#top', '小红书'],
     ['http://xhslink.com/a', '小红书'], ['https://v.DOUYIN.com./a', '抖音'],
     ['https://iesdouyin.com/', '抖音'], ['https://douyin.com:8080/', '抖音'],
-    ['https://例子.测试/菜谱', '其他'], ['http://localhost:8080', '其他'],
+    ['https://例子.测试/菜谱', '其他'], ['http://localhost:8080', '其他'], ['https://[::1]', '其他'],
     ['https://douyin.com@example.org', '其他'], ['https://notdouyin.com', '其他'],
     ['https://douyin.com.example.org', '其他'], ['https://example.org/?q=xhslink.com', '其他'],
   ]) assert.deepEqual(parseSource(` ${sourceUrl} `), { sourceUrl, sourcePlatform });
@@ -17,7 +17,7 @@ test('来源按真实主机及子域识别，保留路径、参数和锚点', ()
 
 test('空白主动清除，非网址、不完整网址和其他协议不可点击', () => {
   assert.deepEqual(parseSource('  '), { sourceUrl: '', sourcePlatform: '' });
-  for (const raw of ['abc', '//example.org', 'https:abc', 'https://', 'https:///abc',
+  for (const raw of ['abc', '//example.org', 'https:abc', 'https://', 'https:///abc', 'https://.', 'https://v..douyin.com',
     'https://a b.com', 'https://a\n.b', 'https://a\\b', 'javascript:alert(1)', 'data:text/html,test', 'ftp://a']) {
     assert.equal(parseSource(raw), null, raw);
   }
@@ -44,7 +44,7 @@ test('可选字段按序保存，过滤全空行、保留单侧食材、隔离�
   assert.deepEqual(row.tagList, ['家常', '快手']);
   const reopened = memoryRecipes(await repo.list());
   assert.deepEqual(await reopened.get(row.id), row);
-  const edited = await reopened.update(row.id, '乙', { ...fields, sourceUrl: '错误' });
+  const edited = await reopened.update(row.id, '乙', { ...fields, sourceUrl: 'https://..' });
   assert.equal(edited.sourceUrl, row.sourceUrl);
   assert.equal(edited.sourcePlatform, '小红书');
   assert.deepEqual(edited.steps, ['切块\n备用', '洗净']);
