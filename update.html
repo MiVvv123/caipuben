@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>修复更新 · 菜谱本</title>
+<style>body { background: #fff5df; color: #482414; font: 1rem/1.6 system-ui; padding: 2rem; } a { color: #ac390e; }</style>
+<h1>修复更新</h1>
+<p role="status">正在检查更新…</p>
+<a href="./">返回菜谱本</a>
+<script type="module">
+  const status = document.querySelector('[role=status]');
+  try {
+    const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+    if (!registration.installing) await registration.update();
+    const worker = registration.installing || registration.waiting || registration.active;
+    function report() {
+      if (worker.state === 'activated') status.textContent = '更新检查完成，请返回菜谱本。';
+      if (worker.state === 'redundant') status.textContent = '更新失败，请联网刷新重试。';
+    }
+    worker.addEventListener('statechange', report);
+    report();
+  } catch {
+    status.textContent = '更新失败，请联网刷新重试。';
+  }
+</script>
+</html>

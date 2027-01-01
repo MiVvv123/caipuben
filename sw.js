@@ -1,15 +1,15 @@
 const scope = self.registration.scope;
 const prefix = `caipuben:${scope}:`;
-const version = `${prefix}v4`;
+const version = `${prefix}v5`;
 const assets = [
-  './', './index.html', './style.css', './app.js', './route.js', './recipes.js', './app.webmanifest',
+  './', './index.html', './style.css', './app.js', './route.js', './recipes.js', './updates.js', './app.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ].map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache =>
     cache.addAll(assets.map(url => new Request(url, { cache: 'reload' })))
-  ));
+  ).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

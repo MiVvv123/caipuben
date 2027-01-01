@@ -1,8 +1,12 @@
 import { recipePath, route } from './route.js';
 import { indexedRecipes, recipeName } from './recipes.js';
+import { watchUpdates } from './updates.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
+let writes = 0;
+const resumeUpdate = watchUpdates(navigator.serviceWorker,
+  () => writes > 0 || main.querySelector('form'), () => location.reload());
 
 function show(template, heading) {
   main.replaceChildren(document.getElementById(template).content.cloneNode(true));
@@ -25,6 +29,7 @@ async function saveChange(button, operation, destination) {
   if (button.disabled) return;
   const alert = main.querySelector('[role="alert"]');
   button.disabled = true;
+  writes++;
   try {
     await operation();
     if (button.isConnected) location.replace(destination);
@@ -32,6 +37,9 @@ async function saveChange(button, operation, destination) {
   } catch {
     alert.textContent = '操作失败，请检查本机存储空间后重试。';
     button.disabled = false;
+  } finally {
+    writes--;
+    resumeUpdate();
   }
 }
 
@@ -98,6 +106,7 @@ async function render() {
   }
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  resumeUpdate();
 }
 
 window.addEventListener('hashchange', render);
@@ -105,15 +114,18 @@ render();
 async function prepareOffline() {
   const service = navigator.serviceWorker;
   if (!service) return;
-  if (service.controller?.scriptURL === new URL('./sw.js', location.href).href) {
-    await service.register('./sw.js').catch(() => console.warn('离线缓存更新失败'));
-    return;
-  }
+  const first = !service.controller;
   const status = document.getElementById('offline');
   const failed = '离线准备失败，请联网刷新重试';
-  status.textContent = '正在准备离线使用…';
+  if (first) status.textContent = '正在准备离线使用…';
   try {
-    const registration = await service.register('./sw.js');
+    const registration = await service.register('./sw.js', { updateViaCache: 'none' });
+    const check = () => registration.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check();
+    });
+    window.addEventListener('online', check);
+    if (!first) return check();
     const worker = registration.active || registration.waiting || registration.installing;
     function update() {
       if (worker.state === 'activated' || worker.state === 'redundant') {
@@ -124,7 +136,7 @@ async function prepareOffline() {
     worker.addEventListener('statechange', update);
     update();
   } catch {
-    status.textContent = failed;
+    if (first) status.textContent = failed;
   }
 }
 prepareOffline();

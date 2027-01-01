@@ -28,12 +28,12 @@ test('独立窗口从项目目录启动，图标尺寸与声明一致', () => {
   }
 });
 
-function worker(cacheStorage, base = scope) {
+function worker(cacheStorage, base = scope, skipWaiting = () => {}) {
   const handlers = {};
   runInNewContext(read('sw.js').toString(), {
     URL, Request, caches: cacheStorage,
     self: {
-      registration: { scope: base }, clients: { claim() {} },
+      registration: { scope: base }, clients: { claim() {} }, skipWaiting,
       addEventListener(name, handler) { handlers[name] = handler; },
     },
     fetch() { throw Error('offline'); },
@@ -78,9 +78,24 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
   assert.deepEqual(await dispatch('fetch', './?from=home'), html);
   assert.deepEqual(await dispatch('fetch', './index.html'), html);
   for (const [, path] of html.toString().matchAll(/(?:src|href)="(\.\/[^"]+)"/g)) {
+    if (path === './update.html') continue; // 联网修复入口不能由旧缓存提供。
     assert.deepEqual(await dispatch('fetch', path), read(path));
   }
   assert.deepEqual(await dispatch('fetch', './route.js'), read('route.js'));
   assert.deepEqual(await dispatch('fetch', './recipes.js'), read('recipes.js'));
+  assert.deepEqual(await dispatch('fetch', './updates.js'), read('updates.js'));
+  assert.equal(dispatch('fetch', './update.html'), undefined);
+  assert.ok(html.toString().includes(`当前版本 ${current.split(':').at(-1)} ·`));
   assert.equal(dispatch('fetch', 'https://api.github.com/user'), undefined);
+});
+
+test('所有资源缓存成功后才跳过等待；断网安装失败时旧版本继续工作', async () => {
+  const events = [];
+  const storage = { open: async () => ({ addAll: async () => { throw Error('offline'); } }) };
+  const dispatch = worker(storage, scope, () => events.push('switch'));
+  await assert.rejects(dispatch('install'), /offline/);
+  assert.deepEqual(events, []);
+  storage.open = async () => ({ addAll: async () => events.push('cached') });
+  await dispatch('install');
+  assert.deepEqual(events, ['cached', 'switch']);
 });
