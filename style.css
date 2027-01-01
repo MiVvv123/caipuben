@@ -37,3 +37,19 @@ button, input { font: inherit; color: inherit; border-radius: .75rem; padding: .
 button { cursor: pointer; border: 0; background: #fffdf8; color: #992f16; }
 input { width: 100%; border: 1px solid #a97750; margin: .5rem 0; }
 [role="alert"] { color: #992f16; }
+h2 { font-size: 1.12rem; margin: 1rem 0 .5rem; }
+form section, .fields:not(:empty) { margin-bottom: 1.25rem; }
+form button { min-height: 44px; }
+#source-warning { color: #992f16; margin: 0; }
+.tag-entry, .ingredient { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+.ingredient { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chips:not(:empty) { margin-top: .5rem; }
+.chips span, .chips button { max-width: 100%; background: #ffdfb5; border-radius: 1.5rem; padding: .5rem .85rem; }
+.suggestions button { background: #fffdf8; }
+.steps, .fields ol, .fields ul { padding-left: 1.6rem; }
+.steps li, .fields li { margin-bottom: .75rem; white-space: pre-line; }
+.steps li { white-space: normal; }
+.steps li:first-child .up, .steps li:last-child .down { display: none; }
+textarea { display: block; width: 100%; margin-bottom: .4rem; border: 1px solid #a97750; border-radius: .75rem; padding: .75rem; font: inherit; resize: vertical; }
+.fields a { color: #992f16; text-decoration: underline; }

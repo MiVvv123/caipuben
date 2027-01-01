@@ -1,20 +1,22 @@
+import { recipeFields } from './fields.js';
+
 export function recipeName(value) {
   const name = value.trim();
   if (!name) throw new Error('请输入菜名');
   return name;
 }
 
-function create(name, latest) {
+function create(name, latest, fields) {
   const createdAt = Math.max(Date.now(), latest + 1);
   return {
     id: crypto.randomUUID(), name: recipeName(name), createdAt, updatedAt: createdAt,
-    sourceUrl: '', sourcePlatform: '', tagList: [], imageIds: [], ingredients: [], steps: [], notes: [],
+    sourceUrl: '', sourcePlatform: '', imageIds: [], notes: [], ...fields,
   };
 }
 
-function rename(recipe, name) {
+function update(recipe, name, fields) {
   if (!recipe) throw new Error('菜谱不存在');
-  return { ...recipe, name: recipeName(name), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
+  return { ...recipe, ...fields, name: recipeName(name), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
 }
 
 export function memoryRecipes(initial = []) {
@@ -26,12 +28,12 @@ export function memoryRecipes(initial = []) {
   return {
     async list() { return structuredClone([...rows.values()]).sort((a, b) => b.createdAt - a.createdAt); },
     async get(id) { return structuredClone(rows.get(id)); },
-    async add(name) {
+    async add(name, fields = {}) {
       let latest = 0;
       for (const row of rows.values()) latest = Math.max(latest, row.createdAt);
-      return save(create(name, latest));
+      return save(create(name, latest, recipeFields(fields)));
     },
-    async rename(id, name) { return save(rename(rows.get(id), name)); },
+    async update(id, name, fields) { return save(update(rows.get(id), name, recipeFields(fields))); },
     async remove(id) { rows.delete(id); },
   };
 }
@@ -77,18 +79,24 @@ export function indexedRecipes() {
   return {
     list: () => run('readonly', async store => (await result(store.index('createdAt').getAll())).reverse()),
     get: id => run('readonly', store => result(store.get(id))),
-    add: name => run('readwrite', async store => {
-      // 在同一写事务中分配时间，避免多个窗口同时创建时读到同一个旧值。
-      const last = await result(store.index('createdAt').openKeyCursor(null, 'prev'));
-      const row = create(name, last?.key ?? 0);
-      await result(store.add(row));
-      return row;
-    }),
-    rename: (id, name) => run('readwrite', async store => {
-      const row = rename(await result(store.get(id)), name);
-      await result(store.put(row));
-      return row;
-    }),
+    add(name, fields = {}) {
+      const values = recipeFields(fields);
+      return run('readwrite', async store => {
+        // 在同一写事务中分配时间，避免多个窗口同时创建时读到同一个旧值。
+        const last = await result(store.index('createdAt').openKeyCursor(null, 'prev'));
+        const row = create(name, last?.key ?? 0, values);
+        await result(store.add(row));
+        return row;
+      });
+    },
+    update(id, name, fields) {
+      const values = recipeFields(fields);
+      return run('readwrite', async store => {
+        const row = update(await result(store.get(id)), name, values);
+        await result(store.put(row));
+        return row;
+      });
+    },
     remove: id => run('readwrite', store => result(store.delete(id))),
   };
 }
