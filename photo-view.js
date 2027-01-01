@@ -52,8 +52,8 @@ export function editPhotos(form, imageIds, recipes) {
   for (const picker of pickers) {
     picker.onchange = async () => {
       const files = [...picker.files];
-      picker.value = '';
       if (!files.length || submit.disabled) return;
+      picker.value = '';
       submit.disabled = true;
       for (const input of pickers) input.disabled = true;
       let failed = 0;
@@ -74,11 +74,4 @@ export function editPhotos(form, imageIds, recipes) {
     };
   }
   return () => [...list.children].map(item => entries.get(item));
-}
-
-export async function showUsage(output) {
-  try {
-    const { usage } = await navigator.storage.estimate();
-    if (Number.isFinite(usage)) output.textContent = `本地存储占用约 ${(usage / 1024 ** 2).toFixed(1)} MiB`;
-  } catch { /* 不支持估算时保留原说明 */ }
 }

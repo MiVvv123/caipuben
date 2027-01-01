@@ -47,14 +47,12 @@ export function memoryRecipes(initial = [], initialImages = []) {
   const rows = new Map(structuredClone(initial).map(row => [row.id, row]));
   const images = new Map(structuredClone(initialImages).map(image => [image.id, image]));
   function save(row, photos) {
-    if (photos) {
-      const { imageIds, added } = imageChanges(row.imageIds, photos);
+    const removed = photos && registerImages(row, photos, added => {
       if (added.some(photo => images.has(photo.id))) throw new Error('图片编号重复');
-      row.imageIds = imageIds;
       for (const photo of added) images.set(photo.id, photo);
-    }
+    });
     rows.set(row.id, row);
-    if (photos) cleanImages();
+    if (removed) cleanImages();
     return structuredClone(row);
   }
   function cleanImages() {
@@ -101,10 +99,10 @@ async function cleanImages(store, images) {
   for (const id of orphanIds(rows, keys)) images.delete(id);
 }
 
-function registerImages(row, photos, images) {
+function registerImages(row, photos, insert) {
   const { imageIds, added, removed } = imageChanges(row.imageIds, photos);
+  insert(added);
   row.imageIds = imageIds;
-  for (const photo of added) images.add(photo);
   return removed.length > 0;
 }
 
@@ -143,14 +141,14 @@ export function indexedRecipes() {
         // 在同一写事务中分配时间，避免多个窗口同时创建时读到同一个旧值。
         const last = await result(store.index('createdAt').openKeyCursor(null, 'prev'));
         const row = create(name, last?.key ?? 0, values);
-        registerImages(row, draft, images);
+        registerImages(row, draft, added => added.forEach(photo => images.add(photo)));
         await result(store.add(row));
         return row;
       });
     },
     ...edits((id, patch, photos) => run('readwrite', async (store, images) => {
       const row = changed(await result(store.get(id)), patch);
-      const removed = photos && registerImages(row, photos, images);
+      const removed = photos && registerImages(row, photos, added => added.forEach(photo => images.add(photo)));
       await result(store.put(row));
       if (removed) await cleanImages(store, images);
       return row;
