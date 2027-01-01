@@ -38,10 +38,10 @@ function worker(cacheStorage, base = scope, skipWaiting = () => {}) {
     },
     fetch() { throw Error('offline'); },
   });
-  return (name, path) => {
+  return (name, path, extra = {}) => {
     let result;
     const capture = promise => { result = promise; };
-    handlers[name]({ waitUntil: capture, respondWith: capture, request: new Request(new URL(path, base)) });
+    handlers[name]({ waitUntil: capture, respondWith: capture, request: new Request(new URL(path, base)), ...extra });
     return result;
   };
 }
@@ -85,7 +85,15 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
   assert.deepEqual(await dispatch('fetch', './recipes.js'), read('recipes.js'));
   assert.deepEqual(await dispatch('fetch', './updates.js'), read('updates.js'));
   assert.equal(dispatch('fetch', './update.html'), undefined);
-  assert.ok(html.toString().includes(`当前版本 ${current.split(':').at(-1)} ·`));
+  let release;
+  dispatch('message', './', { data: { type: 'shell-version' }, source: { postMessage: data => { release = data.release; } } });
+  assert.ok(current.endsWith(`:${release}`));
+  assert.ok(html.toString().includes(`当前版本 <span id="release">${release}</span> ·`));
+  stores.get(current).delete(scope + 'recipes.js');
+  let repaired;
+  await dispatch('message', './', { data: { type: 'repair-shell' }, ports: [{ postMessage: ok => { repaired = ok; } }] });
+  assert.equal(repaired, true);
+  assert.deepEqual(await dispatch('fetch', './recipes.js'), read('recipes.js'));
   assert.equal(dispatch('fetch', 'https://api.github.com/user'), undefined);
 });
 

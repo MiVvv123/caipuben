@@ -6,7 +6,8 @@ const main = document.querySelector('main');
 const recipes = indexedRecipes();
 let writes = 0;
 const resumeUpdate = watchUpdates(navigator.serviceWorker,
-  () => writes > 0 || main.querySelector('form'), () => location.reload());
+  () => writes > 0 || main.querySelector('form'), () => location.reload(),
+  document.getElementById('me').content.querySelector('#release').textContent);
 
 function show(template, heading) {
   main.replaceChildren(document.getElementById(template).content.cloneNode(true));
@@ -114,10 +115,10 @@ render();
 async function prepareOffline() {
   const service = navigator.serviceWorker;
   if (!service) return;
-  const first = !service.controller;
+  const isUncontrolled = !service.controller;
   const status = document.getElementById('offline');
   const failed = '离线准备失败，请联网刷新重试';
-  if (first) status.textContent = '正在准备离线使用…';
+  if (isUncontrolled) status.textContent = '正在准备离线使用…';
   try {
     const registration = await service.register('./sw.js', { updateViaCache: 'none' });
     const check = () => registration.update().catch(() => {});
@@ -125,7 +126,7 @@ async function prepareOffline() {
       if (document.visibilityState === 'visible') check();
     });
     window.addEventListener('online', check);
-    if (!first) return check();
+    if (!isUncontrolled) return check();
     const worker = registration.active || registration.waiting || registration.installing;
     function update() {
       if (worker.state === 'activated' || worker.state === 'redundant') {
@@ -136,7 +137,7 @@ async function prepareOffline() {
     worker.addEventListener('statechange', update);
     update();
   } catch {
-    if (first) status.textContent = failed;
+    if (isUncontrolled) status.textContent = failed;
   }
 }
 prepareOffline();

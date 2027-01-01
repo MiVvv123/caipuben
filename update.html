@@ -13,12 +13,25 @@
     const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
     if (!registration.installing) await registration.update();
     const worker = registration.installing || registration.waiting || registration.active;
-    function report() {
-      if (worker.state === 'activated') status.textContent = '更新检查完成，请返回菜谱本。';
-      if (worker.state === 'redundant') status.textContent = '更新失败，请联网刷新重试。';
-    }
-    worker.addEventListener('statechange', report);
-    report();
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(reject, 60000);
+      function report() {
+        if (worker.state === 'redundant') return reject();
+        if (worker.state !== 'activated') return;
+        worker.removeEventListener('statechange', report);
+        const channel = new MessageChannel();
+        channel.port1.onmessage = event => {
+          clearTimeout(timer);
+          channel.port1.close();
+          if (event.data) resolve();
+          else reject();
+        };
+        worker.postMessage({ type: 'repair-shell' }, [channel.port2]);
+      }
+      worker.addEventListener('statechange', report);
+      report();
+    });
+    status.textContent = '更新检查完成，请返回菜谱本。';
   } catch {
     status.textContent = '更新失败，请联网刷新重试。';
   }
