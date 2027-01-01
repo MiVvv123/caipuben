@@ -7,7 +7,7 @@ const recipes = indexedRecipes();
 let writes = 0;
 const resumeUpdate = watchUpdates(navigator.serviceWorker,
   () => writes > 0 || main.querySelector('form'), () => location.reload(),
-  document.getElementById('me').content.querySelector('#release').textContent);
+  document.getElementById('me').content.querySelector('#release')?.textContent);
 
 function show(template, heading) {
   main.replaceChildren(document.getElementById(template).content.cloneNode(true));
