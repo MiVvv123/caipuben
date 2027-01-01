@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findRecipes } from '../home.js';
 import { startCarousel, wrap } from '../carousel.js';
+import { showPhoto } from '../photo-view.js';
 
 const rows = [
   { name: '鱼汤', createdAt: 1, tagList: ['快手', '清淡'], ingredients: [{ name: 'Tofu', amount: '半块' }] },
@@ -31,10 +32,17 @@ test('默认最近添加，中文按拼音排序，均不改变输入顺序', ()
   assert.equal(chinese[0].name, '鱼汤');
 });
 
-test('循环索引跨左右边界，单菜不启动动画', () => {
+test('循环索引跨左右边界，单菜不启动动画但防止拖动误点', t => {
   assert.deepEqual([-7, -1, 0, 3, 7].map(i => wrap(i, 3)), [2, 2, 0, 0, 1]);
   const shown = [];
-  startCarousel({}, [rows[0]], (_, row) => shown.push(row));
+  const view = { querySelector: () => ({ offsetWidth: 200 }), setPointerCapture() {}, hasPointerCapture: () => true };
+  startCarousel(view, [rows[0]], (_, row) => shown.push(row));
+  view.onpointerdown({ isPrimary: true, button: 0, pointerId: 1, clientX: 10, target: { closest: () => view } });
+  view.onpointermove({ pointerId: 1, clientX: 35 });
+  view.onpointerup({ pointerId: 1 });
+  const preventDefault = t.mock.fn();
+  view.onclick({ detail: 1, preventDefault });
+  assert.equal(preventDefault.mock.callCount(), 1);
   assert.deepEqual(shown, [rows[0]]);
 });
 
@@ -49,7 +57,7 @@ test('轮播按时间推进，暂停、回拖防误点、减少动态效果和�
   const cards = new Set();
   const view = Object.assign(new EventTarget(), {
     querySelector: selector => selector === '.card' ? { offsetWidth: 200 } : null,
-    setPointerCapture() {}, hasPointerCapture: () => false,
+    setPointerCapture: t.mock.fn(), hasPointerCapture: () => false,
   });
   const stop = startCarousel(view, rows, (_, row) => {
     const card = { row, style: {}, remove: () => cards.delete(card) };
@@ -68,6 +76,12 @@ test('轮播按时间推进，暂停、回拖防误点、减少动态效果和�
   view.onpointerenter({ pointerType: 'mouse' });
   assert.equal(frames.size, 0);
   view.onpointerleave();
+  assert.equal(frames.size, 1);
+  view.onpointerdown({ isPrimary: true, button: 0, pointerId: 3, clientX: 10, target: { closest: () => null } });
+  assert.equal(view.setPointerCapture.mock.callCount(), 1);
+  view.onpointerleave();
+  assert.equal(frames.size, 0);
+  view.onpointerup({ pointerId: 3 });
   assert.equal(frames.size, 1);
   media.matches = true;
   media.dispatchEvent(new Event('change'));
@@ -89,4 +103,13 @@ test('轮播按时间推进，暂停、回拖防误点、减少动态效果和�
   media.matches = false;
   media.dispatchEvent(new Event('change'));
   assert.equal(frames.size, 0);
+});
+
+test('快速筛选不重复读取正在加载的封面，离开后可重试', async t => {
+  const img = { isConnected: false };
+  const recipes = { image: t.mock.fn(async () => ({})) };
+  await Promise.all([showPhoto(img, 'a', recipes), showPhoto(img, 'a', recipes)]);
+  assert.equal(recipes.image.mock.callCount(), 1);
+  await showPhoto(img, 'a', recipes);
+  assert.equal(recipes.image.mock.callCount(), 2);
 });

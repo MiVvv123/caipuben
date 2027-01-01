@@ -1,15 +1,13 @@
 const interval = 15000;
+const stride = 1.05;
 
 export function wrap(index, count) {
   return ((index % count) + count) % count;
 }
 
 export function startCarousel(view, rows, appendCard) {
-  if (rows.length === 1) {
-    appendCard(view, rows[0]);
-    return;
-  }
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const single = rows.length === 1;
+  const reduced = single ? null : matchMedia('(prefers-reduced-motion: reduce)');
   const slots = new Map();
   let position = 0;
   let frame, lastTime, drag;
@@ -29,7 +27,7 @@ export function startCarousel(view, rows, appendCard) {
       const card = slots.get(index);
       const distance = index - position;
       card.tabIndex = index === center ? 0 : -1;
-      card.style.transform = `translateX(${distance * 105 - 50}%) rotateY(${-distance * 12}deg) scale(${1 - Math.abs(distance) * .06})`;
+      card.style.transform = `translateX(${distance * stride * 100 - 50}%) rotateY(${-distance * 12}deg) scale(${1 - Math.abs(distance) * .06})`;
     }
   }
 
@@ -41,6 +39,7 @@ export function startCarousel(view, rows, appendCard) {
   }
 
   function sync() {
+    if (single) return;
     cancelAnimationFrame(frame);
     lastTime = undefined;
     if (!drag && !hovered && !reduced.matches && !view.querySelector(':focus-visible')) frame = requestAnimationFrame(tick);
@@ -54,8 +53,8 @@ export function startCarousel(view, rows, appendCard) {
   view.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return;
     dragged = false;
-    drag = { id: event.pointerId, x: event.clientX, start: position, width: view.querySelector('.card').offsetWidth * 1.05 };
-    event.target.closest('a')?.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, start: position, width: view.querySelector('.card').offsetWidth * stride };
+    (event.target.closest('a') ?? view).setPointerCapture(event.pointerId);
     sync();
   };
   view.onpointermove = event => {
@@ -64,6 +63,7 @@ export function startCarousel(view, rows, appendCard) {
     if (!dragged && Math.abs(dx) <= 8) return;
     if (!dragged && !view.hasPointerCapture(event.pointerId)) view.setPointerCapture(event.pointerId);
     dragged = true;
+    if (single) return;
     position = drag.start - dx / drag.width;
     paint();
   };
@@ -75,6 +75,10 @@ export function startCarousel(view, rows, appendCard) {
   view.onclick = event => {
     if (dragged && event.detail !== 0) event.preventDefault();
   };
+  if (single) {
+    appendCard(view, rows[0]);
+    return;
+  }
   view.onkeydown = event => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();

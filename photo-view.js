@@ -6,12 +6,19 @@ function preview(img, blob) {
   img.src = url;
 }
 
+const requested = new WeakMap();
+
 export async function showPhoto(img, id, recipes) {
-  if (!id) return;
+  if (!id || requested.get(img) === id) return;
+  requested.set(img, id);
   try {
     const photo = await recipes.image(id);
+    if (requested.get(img) !== id) return;
     if (img.isConnected && photo) preview(img, photo.blob);
+    else requested.delete(img);
   } catch {
+    if (requested.get(img) !== id) return;
+    requested.delete(img);
     img.alt = '图片读取失败';
   }
 }

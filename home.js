@@ -48,8 +48,7 @@ export function browseHome(main, rows, recipes) {
       const card = cards.get(row.id) ?? cardFor(row);
       grid.append(card);
       cards.set(row.id, card);
-      const image = card.querySelector('img');
-      if (!image.src.startsWith('blob:')) showPhoto(image, row.imageIds[0], recipes);
+      showPhoto(card.querySelector('img'), row.imageIds[0], recipes);
     }
   }
 
