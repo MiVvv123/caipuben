@@ -11,6 +11,7 @@ export function backupService(recipes, environment = globalThis) {
   let controller = new AbortController();
   let state = load();
   let restoring = false;
+  let changedWhilePaused = false;
 
   function load() {
     try {
@@ -34,6 +35,11 @@ export function backupService(recipes, environment = globalThis) {
   const client = () => github(state, { fetch: environment.fetch, signal: controller.signal });
   const schedule = backupSchedule({ read, patch, upload });
 
+  function exclusive(run) {
+    const locks = environment.navigator?.locks;
+    return locks ? locks.request(key, run) : run();
+  }
+
   async function upload() {
     const { signal } = controller;
     const run = async () => {
@@ -45,8 +51,7 @@ export function backupService(recipes, environment = globalThis) {
       }, state.pending);
       if (!signal.aborted) patch({ checkpoint, pending: null });
     };
-    const locks = environment.navigator?.locks;
-    return locks ? locks.request(key, run) : run();
+    return exclusive(run);
   }
 
   function cancel() {
@@ -59,23 +64,31 @@ export function backupService(recipes, environment = globalThis) {
     validateTarget(target);
     if (restoring) throw Error('正在恢复，请稍候。');
     restoring = true;
+    changedWhilePaused = false;
     cancel();
     const { signal } = controller;
     let done = false;
     try {
       const run = async () => {
         const api = github(target, { fetch: environment.fetch, signal });
-        const checkpoint = await restoreSnapshot(api, recipes, message => !signal.aborted && confirm(message));
+        const approve = message => !signal.aborted && !changedWhilePaused && confirm(message);
+        // 先以停用状态预留完整设置空间。事务失败时还原旧设置；异常退出也不会上传半成品。
+        const prepare = checkpoint => {
+          const original = state;
+          write({ ...defaults, ...target, enabled: false, checkpoint, status: '恢复中', lastSuccess: Date.now() }, true);
+          return () => write(original, true);
+        };
+        const checkpoint = await restoreSnapshot(api, recipes, approve, undefined, prepare);
         if (!checkpoint) return false;
         done = true;
         write({ ...defaults, ...target, checkpoint, lastSuccess: Date.now(), status: '已成功' });
         return true;
       };
-      const locks = environment.navigator?.locks;
-      return await (locks ? locks.request(key, run) : run());
+      return await exclusive(run);
     } finally {
       restoring = false;
-      if (!done) schedule.start();
+      if (changedWhilePaused) schedule.changed();
+      else if (!done) schedule.start();
     }
   }
 
@@ -122,7 +135,10 @@ export function backupService(recipes, environment = globalThis) {
     read, configure, clear, test: (target = state) => github(target, { fetch: environment.fetch }).connect(),
     restore,
     manual: () => { if (!restoring) return schedule.manual(); },
-    changed: () => { if (!restoring) schedule.changed(); },
+    changed: () => {
+      if (restoring) changedWhilePaused = true;
+      else schedule.changed();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

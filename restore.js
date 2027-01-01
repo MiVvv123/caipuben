@@ -45,7 +45,7 @@ async function verifyPhoto(blob, image) {
   }
 }
 
-export async function restoreSnapshot(client, recipes, confirm, verify = verifyPhoto) {
+export async function restoreSnapshot(client, recipes, confirm, verify = verifyPhoto, prepare = () => {}) {
   const { head } = await client.connect();
   const raw = await client.contents('manifest.json', head);
   let data;
@@ -77,10 +77,13 @@ export async function restoreSnapshot(client, recipes, confirm, verify = verifyP
   const { fingerprint } = await describeSnapshot(snapshot);
   const date = new Date(data.exportedAt).toLocaleString('zh-CN');
   if (!confirm(`备份时间：${date}\n菜谱数：${data.recipes.length}\n本机现有数据将被替换，确定恢复吗？`)) return null;
+  const checkpoint = { head, uploaded, fingerprint, manifestSha: files.get('manifest.json') };
+  const rollback = prepare(checkpoint);
   try {
     await recipes.replaceAll(snapshot);
   } catch (error) {
+    rollback?.();
     throw Error(error?.name === 'QuotaExceededError' ? '存储空间不足，原数据已保留。' : '恢复写入失败，原数据已保留。');
   }
-  return { head, uploaded, fingerprint, manifestSha: files.get('manifest.json') };
+  return checkpoint;
 }

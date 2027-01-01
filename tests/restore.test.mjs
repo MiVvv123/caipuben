@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { restoreSnapshot } from '../restore.js';
 import { describeSnapshot, uploadSnapshot } from '../upload.js';
-import { memoryRecipes } from '../recipes.js';
+import { indexedRecipes, memoryRecipes } from '../recipes.js';
 import { backupService } from '../backup.js';
 import { github } from '../github.js';
 
@@ -102,4 +102,67 @@ test('恢复下载中暂停手动和自动上传，取消后保留原配置', as
   assert.equal(await pending, false);
   assert.equal(service.read().token, '');
   assert.ok(calls.every(call => call.method === 'GET'));
+});
+
+test('自动已开启时下载期间有本地变更，取消覆盖并恢复待上传状态', async t => {
+  const { local, fetch, calls } = await fixture();
+  const gate = Promise.withResolvers();
+  globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+  t.after(() => { delete globalThis.createImageBitmap; });
+  const localStorage = { getItem: () => JSON.stringify({ ...config, enabled: true, lastSuccess: Date.now() }), setItem() {} };
+  const service = backupService(local, { localStorage, fetch: async (...args) => { await gate.promise; return fetch(...args); } });
+  const pending = service.restore(config, () => true);
+  await local.add('恢复期间新增');
+  service.changed();
+  gate.resolve();
+  assert.equal(await pending, false);
+  assert.equal(service.read().status, '待备份');
+  assert.ok(service.read().dueAt > Date.now());
+  assert.ok(calls.every(call => call.method === 'GET'));
+  service.configure(config);
+});
+
+test('设置存储已满时，确认后仍不替换原菜谱', async () => {
+  const f = await fixture();
+  const before = await f.local.snapshot();
+  f.data.recipes = f.data.images = f.data.orders = [];
+  const localStorage = { getItem: () => null, setItem() { throw new DOMException('full', 'QuotaExceededError'); } };
+  const service = backupService(f.local, { localStorage, fetch: f.fetch });
+  await assert.rejects(service.restore(config, () => true), /空间/);
+  assert.deepEqual(await f.local.snapshot(), before);
+});
+
+test('模拟三表写到图片时配额耗尽，必须中止整个事务并还原设置', async t => {
+  const f = await fixture();
+  const before = await f.local.snapshot();
+  let committed = structuredClone(before);
+  let aborted = false;
+  const db = { close() {}, transaction(names, mode) {
+    assert.deepEqual(names, ['recipes', 'images', 'orders']);
+    assert.equal(mode, 'readwrite');
+    const pending = structuredClone(committed);
+    const tx = {
+      abort() { aborted = true; tx.onabort(); },
+      objectStore: name => ({ name, clear() { pending[name] = []; }, add(row) {
+        if (name === 'images') {
+          assert.equal(pending.recipes[0].name, '备份菜谱');
+          throw new DOMException('full', 'QuotaExceededError');
+        }
+        pending[name].push(row);
+      } }),
+    };
+    setImmediate(() => { if (!aborted) { committed = pending; tx.oncomplete(); } });
+    return tx;
+  } };
+  globalThis.indexedDB = { open() { const req = { result: db }; queueMicrotask(() => req.onsuccess()); return req; } };
+  globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+  t.after(() => { delete globalThis.indexedDB; delete globalThis.createImageBitmap; });
+  let stored;
+  const localStorage = { getItem: () => stored, setItem: (_, value) => { stored = value; } };
+  const service = backupService(indexedRecipes(), { localStorage, fetch: f.fetch });
+  await assert.rejects(service.restore(config, () => true), /空间不足/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(aborted);
+  assert.deepEqual(committed, before);
+  assert.equal(JSON.parse(stored).token, '');
 });
