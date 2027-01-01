@@ -135,7 +135,43 @@
     <h1>我</h1>
     <a class="row" href="#/orders">点菜单</a>
     <a class="row" href="#/settings">设置</a>
-    <p>当前版本 <span id="release">v9</span> · <a href="./update.html">修复更新</a></p>
+    <p>当前版本 <span id="release">v10</span> · <a href="./update.html">修复更新</a></p>
+  </template>
+  <template id="order">
+    <h1>点菜模式</h1>
+    <form>
+      <div class="grid"></div>
+      <label>谁点的（选填）
+        <select name="requester">
+          <option value="">不填写</option><option>爸爸</option><option>妈妈</option><option>我</option><option value="custom">自定义</option>
+        </select>
+      </label>
+      <input name="custom" aria-label="自定义点菜人" hidden>
+      <label>备注（选填）<input name="note"></label>
+      <p role="alert"></p>
+      <button class="primary order-submit" disabled>已选 0 道 · 提交点菜</button>
+    </form>
+  </template>
+  <template id="dish">
+    <label class="card dish"><input type="checkbox" name="dish"><img src="./icons/icon-192.png" alt=""><strong></strong><small></small></label>
+  </template>
+  <template id="submitted">
+    <h1>已提交</h1>
+    <div class="receipt"></div>
+    <button class="primary again">继续点菜</button>
+  </template>
+  <template id="orders">
+    <h1>点菜单</h1>
+    <div class="history"></div>
+    <p class="no-orders">还没有点菜单</p>
+  </template>
+  <template id="receipt">
+    <article class="row">
+      <time></time><p class="summary"></p>
+      <button class="copy">复制点菜单</button>
+      <span role="status"></span>
+      <p role="alert"></p>
+    </article>
   </template>
   <template id="settings">
     <h1>设置</h1>
