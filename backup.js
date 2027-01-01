@@ -1,6 +1,7 @@
 import { backupSchedule } from './backup-schedule.js';
 import { github, validateTarget } from './github.js';
 import { uploadSnapshot } from './upload.js';
+import { restoreSnapshot } from './restore.js';
 
 const key = 'caipuben.backup';
 const defaults = { owner: '', repo: '', token: '', enabled: false, status: '未备份', reason: '', lastSuccess: 0 };
@@ -9,6 +10,8 @@ export function backupService(recipes, environment = globalThis) {
   const listeners = new Set();
   let controller = new AbortController();
   let state = load();
+  let restoring = false;
+  let changedWhilePaused = false;
 
   function load() {
     try {
@@ -32,10 +35,15 @@ export function backupService(recipes, environment = globalThis) {
   const client = () => github(state, { fetch: environment.fetch, signal: controller.signal });
   const schedule = backupSchedule({ read, patch, upload });
 
+  function exclusive(run) {
+    const locks = environment.navigator?.locks;
+    return locks ? locks.request(key, run) : run();
+  }
+
   async function upload() {
     const { signal } = controller;
     const run = async () => {
-      if (signal.aborted) return;
+      if (signal.aborted || restoring) return;
       const api = client();
       const snapshot = await recipes.snapshot();
       const checkpoint = await uploadSnapshot(api, snapshot, state.checkpoint, pending => {
@@ -43,14 +51,45 @@ export function backupService(recipes, environment = globalThis) {
       }, state.pending);
       if (!signal.aborted) patch({ checkpoint, pending: null });
     };
-    const locks = environment.navigator?.locks;
-    return locks ? locks.request(key, run) : run();
+    return exclusive(run);
   }
 
   function cancel() {
     schedule.cancel();
     controller.abort();
     controller = new AbortController();
+  }
+
+  async function restore(target, confirm) {
+    validateTarget(target);
+    if (restoring) throw Error('正在恢复，请稍候。');
+    restoring = true;
+    changedWhilePaused = false;
+    cancel();
+    const { signal } = controller;
+    let done = false;
+    try {
+      const run = async () => {
+        const api = github(target, { fetch: environment.fetch, signal });
+        const approve = message => !signal.aborted && !changedWhilePaused && confirm(message);
+        // 先以停用状态预留完整设置空间。事务失败时还原旧设置；异常退出也不会上传半成品。
+        const prepare = checkpoint => {
+          const original = state;
+          write({ ...defaults, ...target, enabled: false, checkpoint, status: '恢复中', lastSuccess: Date.now() }, true);
+          return () => write(original, true);
+        };
+        const checkpoint = await restoreSnapshot(api, recipes, approve, undefined, prepare);
+        if (!checkpoint) return false;
+        done = true;
+        write({ ...defaults, ...target, checkpoint, lastSuccess: Date.now(), status: '已成功' });
+        return true;
+      };
+      return await exclusive(run);
+    } finally {
+      restoring = false;
+      if (changedWhilePaused) schedule.changed();
+      else if (!done) schedule.start();
+    }
   }
 
   function configure({ owner, repo, token, enabled }) {
@@ -89,12 +128,17 @@ export function backupService(recipes, environment = globalThis) {
     if (next.owner !== state.owner || next.repo !== state.repo || next.token !== state.token || next.enabled !== state.enabled) cancel();
     state = next;
     for (const listener of listeners) listener();
-    if (state.status !== '备份中') schedule.start();
+    if (!restoring && state.status !== '备份中') schedule.start();
   });
   schedule.start(true);
   return {
     read, configure, clear, test: (target = state) => github(target, { fetch: environment.fetch }).connect(),
-    manual: schedule.manual, changed: schedule.changed,
+    restore,
+    manual: () => { if (!restoring) return schedule.manual(); },
+    changed: () => {
+      if (restoring) changedWhilePaused = true;
+      else schedule.changed();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = `caipuben:${scope}:`;
-const release = 'v11';
+const release = 'v12';
 const version = `${prefix}${release}`;
 const assets = [
   './', './index.html', './style.css', './app.js', './route.js', './recipes.js', './updates.js', './app.webmanifest',
@@ -9,6 +9,7 @@ const assets = [
   './home.js', './carousel.js',
   './orders.js', './order-view.js',
   './backup.js', './backup-view.js', './backup-schedule.js', './github.js', './upload.js',
+  './restore.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ].map(path => new URL(path, scope).href);
 
