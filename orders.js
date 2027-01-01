@@ -1,4 +1,4 @@
-export function makeOrder(selection, requester = '', note = '') {
+export function makeOrder(selection, { requester = '', note = '' } = {}) {
   if (!selection.length) throw new Error('请先选择菜品');
   return {
     id: crypto.randomUUID(), requester: requester.trim(), note: note.trim(),

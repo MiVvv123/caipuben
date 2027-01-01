@@ -13,7 +13,7 @@ const main = document.querySelector('main');
 const recipes = indexedRecipes();
 let writes = 0;
 const resumeUpdate = watchUpdates(navigator.serviceWorker,
-  () => writes > 0 || main.querySelector('form'), () => location.reload(),
+  () => writes > 0 || main.querySelector('form, .receipt'), () => location.reload(),
   document.getElementById('me').content.querySelector('#release')?.textContent);
 
 function show(template, heading) {

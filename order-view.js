@@ -53,7 +53,7 @@ export function chooseDishes(form, rows, recipes, trackWrite, submitted) {
     const who = requester.value === 'custom' ? custom.value : requester.value;
     for (const control of form.elements) control.disabled = true;
     try {
-      const order = await trackWrite(() => recipes.submitOrder([...chosen], who, note.value));
+      const order = await trackWrite(() => recipes.submitOrder([...chosen], { requester: who, note: note.value }));
       if (form.isConnected) submitted(order);
     } catch {
       for (const control of form.elements) control.disabled = false;

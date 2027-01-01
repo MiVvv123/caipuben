@@ -44,6 +44,8 @@ function changed(recipe, patch) {
   return { ...recipe, ...patch(recipe), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
 }
 
+const newestFirst = (a, b) => b.createdAt - a.createdAt;
+
 export function memoryRecipes(initial = [], initialImages = [], initialOrders = []) {
   const orders = new Map(structuredClone(initialOrders).map(order => [order.id, order]));
   const rows = new Map(structuredClone(initial).map(row => [row.id, row]));
@@ -61,14 +63,14 @@ export function memoryRecipes(initial = [], initialImages = [], initialOrders = 
     for (const id of orphanIds([...rows.values()], [...images.keys()])) images.delete(id);
   }
   return {
-    async orders() { return structuredClone([...orders.values()]).sort((a, b) => b.createdAt - a.createdAt); },
-    async submitOrder(selection, requester, note) {
-      const order = timestampOrder(makeOrder(selection, requester, note), orders.values());
+    async orders() { return structuredClone([...orders.values()]).sort(newestFirst); },
+    async submitOrder(selection, details) {
+      const order = timestampOrder(makeOrder(selection, details), orders.values());
       orders.set(order.id, order);
       return structuredClone(order);
     },
     async removeOrder(id) { orders.delete(id); },
-    async list() { return structuredClone([...rows.values()]).sort((a, b) => b.createdAt - a.createdAt); },
+    async list() { return structuredClone([...rows.values()]).sort(newestFirst); },
     async get(id) { return structuredClone(rows.get(id)); },
     async image(id) { return structuredClone(images.get(id)); },
     async add(name, fields = {}, photos = []) {
@@ -142,10 +144,10 @@ export function indexedRecipes() {
   return {
     orders: () => run('readonly', async store => {
       const rows = await result(store.getAll());
-      return rows.sort((a, b) => b.createdAt - a.createdAt);
+      return rows.sort(newestFirst);
     }, ['orders']),
-    async submitOrder(selection, requester, note) {
-      const draft = makeOrder(selection, requester, note);
+    async submitOrder(selection, details) {
+      const draft = makeOrder(selection, details);
       return run('readwrite', async store => {
         const order = timestampOrder(draft, await result(store.getAll()));
         await result(store.add(order));
