@@ -11,7 +11,7 @@ function setup() {
     elements: { namedItem: name => ({ owner, repo, enabled })[name] },
     querySelector: selector => ({
       '[type="password"]': password, '[role="status"]': message, '[role="alert"]': alert,
-      '.test': test, '.manual': manual, '.clear': clear,
+      '.test': test, '.manual': manual, '.clear': clear, '.restore': {},
     })[selector],
   };
   const container = { querySelector: selector => ({ form, '.backup-state': state })[selector] };

@@ -55,6 +55,20 @@ export function showBackup(container, backup) {
         if (current === revision) message.textContent = '连接成功。';
         return;
       }
+      if (action === 'restore') {
+        const target = draft();
+        const controls = [...form.elements];
+        for (const control of controls) control.disabled = true;
+        message.textContent = '正在下载并校验备份，请勿关闭页面。';
+        try {
+          const restored = await backup.restore(target, prompt => current === revision && window.confirm(prompt));
+          if (restored) window.location.reload();
+          else message.textContent = '已取消恢复，本机数据未更改。';
+        } finally {
+          for (const control of controls) control.disabled = false;
+        }
+        return;
+      }
       backup.configure(draft());
       password.value = '';
       if (action === 'manual') {
@@ -76,6 +90,7 @@ export function showBackup(container, backup) {
   };
   form.querySelector('.test').onclick = () => run('test');
   form.querySelector('.manual').onclick = () => run('manual');
+  form.querySelector('.restore').onclick = () => run('restore');
   form.querySelector('.clear').onclick = () => run('clear');
   return () => {
     revision++;

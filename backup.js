@@ -1,6 +1,7 @@
 import { backupSchedule } from './backup-schedule.js';
 import { github, validateTarget } from './github.js';
 import { uploadSnapshot } from './upload.js';
+import { restoreSnapshot } from './restore.js';
 
 const key = 'caipuben.backup';
 const defaults = { owner: '', repo: '', token: '', enabled: false, status: '未备份', reason: '', lastSuccess: 0 };
@@ -9,6 +10,7 @@ export function backupService(recipes, environment = globalThis) {
   const listeners = new Set();
   let controller = new AbortController();
   let state = load();
+  let restoring = false;
 
   function load() {
     try {
@@ -35,7 +37,7 @@ export function backupService(recipes, environment = globalThis) {
   async function upload() {
     const { signal } = controller;
     const run = async () => {
-      if (signal.aborted) return;
+      if (signal.aborted || restoring) return;
       const api = client();
       const snapshot = await recipes.snapshot();
       const checkpoint = await uploadSnapshot(api, snapshot, state.checkpoint, pending => {
@@ -51,6 +53,30 @@ export function backupService(recipes, environment = globalThis) {
     schedule.cancel();
     controller.abort();
     controller = new AbortController();
+  }
+
+  async function restore(target, confirm) {
+    validateTarget(target);
+    if (restoring) throw Error('正在恢复，请稍候。');
+    restoring = true;
+    cancel();
+    const { signal } = controller;
+    let done = false;
+    try {
+      const run = async () => {
+        const api = github(target, { fetch: environment.fetch, signal });
+        const checkpoint = await restoreSnapshot(api, recipes, message => !signal.aborted && confirm(message));
+        if (!checkpoint) return false;
+        done = true;
+        write({ ...defaults, ...target, checkpoint, lastSuccess: Date.now(), status: '已成功' });
+        return true;
+      };
+      const locks = environment.navigator?.locks;
+      return await (locks ? locks.request(key, run) : run());
+    } finally {
+      restoring = false;
+      if (!done) schedule.start();
+    }
   }
 
   function configure({ owner, repo, token, enabled }) {
@@ -89,12 +115,14 @@ export function backupService(recipes, environment = globalThis) {
     if (next.owner !== state.owner || next.repo !== state.repo || next.token !== state.token || next.enabled !== state.enabled) cancel();
     state = next;
     for (const listener of listeners) listener();
-    if (state.status !== '备份中') schedule.start();
+    if (!restoring && state.status !== '备份中') schedule.start();
   });
   schedule.start(true);
   return {
     read, configure, clear, test: (target = state) => github(target, { fetch: environment.fetch }).connect(),
-    manual: schedule.manual, changed: schedule.changed,
+    restore,
+    manual: () => { if (!restoring) return schedule.manual(); },
+    changed: () => { if (!restoring) schedule.changed(); },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

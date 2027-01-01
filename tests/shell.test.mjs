@@ -88,7 +88,7 @@ test('离线可读完整外壳，不拦截备份请求，升级只删除本项�
     assert.deepEqual(await dispatch('fetch', path), read(path));
   }
   assert.equal(dispatch('fetch', './update.html'), undefined);
-  for (const path of ['./backup.js', './backup-view.js', './backup-schedule.js', './github.js', './upload.js']) {
+  for (const path of ['./backup.js', './backup-view.js', './backup-schedule.js', './github.js', './upload.js', './restore.js']) {
     assert.deepEqual(await dispatch('fetch', path), read(path));
   }
   let release;
