@@ -1,5 +1,6 @@
 import { recipeFields } from './fields.js';
 import { saveNote } from './notes.js';
+import { imageChanges, orphanIds, PhotoConflict } from './photos.js';
 
 export function recipeName(value) {
   const name = value.trim();
@@ -17,9 +18,16 @@ function create(name, latest, fields) {
 
 function edits(modify) {
   return {
-    update(id, name, fields) {
+    update(id, name, fields, photos) {
       const values = recipeFields(fields);
-      return modify(id, () => ({ ...values, name: recipeName(name) }));
+      const draft = structuredClone(photos);
+      return modify(id, row => {
+        if (draft && (draft.original.length !== row.imageIds.length ||
+            draft.original.some((key, index) => key !== row.imageIds[index]))) {
+          throw new PhotoConflict();
+        }
+        return { ...values, name: recipeName(name) };
+      }, draft?.items);
     },
     saveNote(id, { id: noteId, date, text }) {
       return modify(id, row => ({ notes: saveNote(row.notes, { id: noteId, date, text }) }));
@@ -35,22 +43,34 @@ function changed(recipe, patch) {
   return { ...recipe, ...patch(recipe), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
 }
 
-export function memoryRecipes(initial = []) {
+export function memoryRecipes(initial = [], initialImages = []) {
   const rows = new Map(structuredClone(initial).map(row => [row.id, row]));
-  function save(row) {
+  const images = new Map(structuredClone(initialImages).map(image => [image.id, image]));
+  function save(row, photos) {
+    if (photos) {
+      const { imageIds, added } = imageChanges(row.imageIds, photos);
+      if (added.some(photo => images.has(photo.id))) throw new Error('图片编号重复');
+      row.imageIds = imageIds;
+      for (const photo of added) images.set(photo.id, photo);
+    }
     rows.set(row.id, row);
+    if (photos) cleanImages();
     return structuredClone(row);
+  }
+  function cleanImages() {
+    for (const id of orphanIds([...rows.values()], [...images.keys()])) images.delete(id);
   }
   return {
     async list() { return structuredClone([...rows.values()]).sort((a, b) => b.createdAt - a.createdAt); },
     async get(id) { return structuredClone(rows.get(id)); },
-    async add(name, fields = {}) {
+    async image(id) { return structuredClone(images.get(id)); },
+    async add(name, fields = {}, photos = []) {
       let latest = 0;
       for (const row of rows.values()) latest = Math.max(latest, row.createdAt);
-      return save(create(name, latest, recipeFields(fields)));
+      return save(create(name, latest, recipeFields(fields)), structuredClone(photos));
     },
-    ...edits(async (id, patch) => save(changed(rows.get(id), patch))),
-    async remove(id) { rows.delete(id); },
+    ...edits(async (id, patch, photos) => save(changed(rows.get(id), patch), photos)),
+    async remove(id) { rows.delete(id); cleanImages(); },
   };
 }
 
@@ -76,17 +96,37 @@ function result(request) {
   });
 }
 
+async function cleanImages(store, images) {
+  const [rows, keys] = await Promise.all([result(store.getAll()), result(images.getAllKeys())]);
+  for (const id of orphanIds(rows, keys)) images.delete(id);
+}
+
+function registerImages(row, photos, images) {
+  const { imageIds, added, removed } = imageChanges(row.imageIds, photos);
+  row.imageIds = imageIds;
+  for (const photo of added) images.add(photo);
+  return removed.length > 0;
+}
+
 export function indexedRecipes() {
   async function run(mode, operation) {
     const db = await openDatabase();
     try {
-      const tx = db.transaction('recipes', mode);
+      const tx = db.transaction(['recipes', 'images'], mode);
       const committed = new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(tx.error);
       });
-      const [value] = await Promise.all([operation(tx.objectStore('recipes')), committed]);
-      return value;
+      try {
+        const value = await operation(tx.objectStore('recipes'), tx.objectStore('images'));
+        await committed;
+        return value;
+      } catch (error) {
+        // 同步异常（如结构化克隆失败）也必须撤销已入队的写入。
+        try { tx.abort(); } catch { /* 事务可能已自动中止 */ }
+        await committed.catch(() => {});
+        throw error;
+      }
     } finally {
       db.close();
     }
@@ -95,21 +135,29 @@ export function indexedRecipes() {
   return {
     list: () => run('readonly', async store => (await result(store.index('createdAt').getAll())).reverse()),
     get: id => run('readonly', store => result(store.get(id))),
-    add(name, fields = {}) {
+    image: id => run('readonly', (_, images) => result(images.get(id))),
+    add(name, fields = {}, photos = []) {
       const values = recipeFields(fields);
-      return run('readwrite', async store => {
+      const draft = structuredClone(photos);
+      return run('readwrite', async (store, images) => {
         // 在同一写事务中分配时间，避免多个窗口同时创建时读到同一个旧值。
         const last = await result(store.index('createdAt').openKeyCursor(null, 'prev'));
         const row = create(name, last?.key ?? 0, values);
+        registerImages(row, draft, images);
         await result(store.add(row));
         return row;
       });
     },
-    ...edits((id, patch) => run('readwrite', async store => {
+    ...edits((id, patch, photos) => run('readwrite', async (store, images) => {
       const row = changed(await result(store.get(id)), patch);
+      const removed = photos && registerImages(row, photos, images);
       await result(store.put(row));
+      if (removed) await cleanImages(store, images);
       return row;
     })),
-    remove: id => run('readwrite', store => result(store.delete(id))),
+    remove: id => run('readwrite', async (store, images) => {
+      await result(store.delete(id));
+      await cleanImages(store, images);
+    }),
   };
 }

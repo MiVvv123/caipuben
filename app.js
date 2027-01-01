@@ -4,6 +4,8 @@ import { watchUpdates } from './updates.js';
 import { tags } from './fields.js';
 import { editFields, showFields } from './recipe-view.js';
 import { showNotes } from './note-view.js';
+import { editPhotos, showGallery, showPhoto, showUsage } from './photo-view.js';
+import { PhotoConflict } from './photos.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
@@ -26,6 +28,7 @@ function showHome(rows) {
     card.href = recipePath(row.id);
     card.querySelector('strong').textContent = row.name;
     grid.append(card);
+    showPhoto(card.querySelector('img'), row.imageIds[0], recipes);
   }
 }
 
@@ -47,8 +50,9 @@ async function saveChange(button, operation, destination) {
     await trackWrite(operation);
     if (button.isConnected) location.replace(destination);
     else if (!main.querySelector('form')) render();
-  } catch {
-    alert.textContent = '操作失败，请检查本机存储空间后重试。';
+  } catch (error) {
+    alert.textContent = error instanceof PhotoConflict
+      ? error.message : '操作失败，请检查本机存储空间，释放空间后重试。';
     button.disabled = false;
   }
 }
@@ -59,6 +63,7 @@ function showEditor(title, row, available) {
   const input = form.elements.namedItem('name');
   input.value = row?.name ?? '';
   const readFields = editFields(form, row, available);
+  const readPhotos = editPhotos(form, row?.imageIds ?? [], recipes);
   const back = row ? recipePath(row.id) : '#/';
   form.querySelector('a').href = back;
   form.onsubmit = event => {
@@ -72,13 +77,16 @@ function showEditor(title, row, available) {
       return;
     }
     const fields = readFields();
+    const items = readPhotos();
     saveChange(form.querySelector('[type="submit"]'),
-      () => row ? recipes.update(row.id, name, fields) : recipes.add(name, fields), back);
+      () => row ? recipes.update(row.id, name, fields, { original: row.imageIds, items })
+        : recipes.add(name, fields, items), back);
   };
 }
 
 function showDetail(row) {
   show('detail', row.name);
+  showGallery(main.querySelector('.gallery'), row, recipes);
   main.querySelector('.recipe-actions a').href = `${recipePath(row.id)}/edit`;
   showFields(main.querySelector('.fields'), row);
   showNotes(main.querySelector('.notes'), row, recipes, trackWrite, resumeUpdate);
@@ -112,7 +120,10 @@ async function render() {
       if (!row) show('message', '菜谱不存在');
       else showDetail(row);
     } else if (hash === '#/me') show('me');
-    else show('pending', title);
+    else if (hash === '#/settings') {
+      show('settings');
+      showUsage(main.querySelector('.usage'));
+    } else show('pending', title);
   } catch {
     if (current !== revision) return;
     show('message', '无法读取本机菜谱，请刷新重试。');
