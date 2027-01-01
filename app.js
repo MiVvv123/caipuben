@@ -7,12 +7,13 @@ import { showNotes } from './note-view.js';
 import { editPhotos, showGallery } from './photo-view.js';
 import { PhotoConflict } from './photos.js';
 import { browseHome, resetFilters } from './home.js';
+import { chooseDishes, receipt, showHistory } from './order-view.js';
 
 const main = document.querySelector('main');
 const recipes = indexedRecipes();
 let writes = 0;
 const resumeUpdate = watchUpdates(navigator.serviceWorker,
-  () => writes > 0 || main.querySelector('form'), () => location.reload(),
+  () => writes > 0 || main.querySelector('form, .receipt'), () => location.reload(),
   document.getElementById('me').content.querySelector('#release')?.textContent);
 
 function show(template, heading) {
@@ -123,6 +124,26 @@ async function render() {
       if (current !== revision) return;
       if (!row) show('message', '菜谱不存在');
       else showDetail(row);
+    } else if (hash === '#/order') {
+      const rows = await recipes.list();
+      if (current !== revision) return;
+      if (!rows.length) show('message', '还没有菜谱');
+      else {
+        show('order');
+        chooseDishes(main.querySelector('form'), rows, recipes, trackWrite, order => {
+          show('submitted');
+          main.querySelector('.receipt').append(receipt(order));
+          main.querySelector('.again').onclick = render;
+          main.focus();
+          window.scrollTo(0, 0);
+          resumeUpdate();
+        });
+      }
+    } else if (hash === '#/orders') {
+      const orders = await recipes.orders();
+      if (current !== revision) return;
+      show('orders');
+      showHistory(main, orders, recipes, trackWrite);
     } else if (hash === '#/me') show('me');
     else if (hash === '#/settings') {
       show('settings');

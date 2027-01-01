@@ -81,3 +81,12 @@ textarea { display: block; width: 100%; margin-bottom: .4rem; border: 1px solid 
 .photo:not(:first-child) strong, .photo:first-child .cover, .photo:first-child .previous, .photo:last-child .next { display: none; }
 .gallery { display: flex; gap: .75rem; overflow-x: auto; scroll-snap-type: x mandatory; }
 .gallery img { flex: 0 0 100%; width: 100%; height: min(65vw, 24rem); object-fit: contain; scroll-snap-align: start; border-radius: 1rem; }
+.dish { position: relative; cursor: pointer; }
+.dish:has(:checked) { box-shadow: inset 0 0 0 3px #ac390e; }
+.dish input { position: absolute; right: .75rem; top: .75rem; margin: 0; width: 1.6rem; height: 1.6rem; accent-color: #ac390e; }
+form .grid { margin-bottom: 1.25rem; }
+form select { display: block; width: 100%; margin: .5rem 0; padding: .75rem; border-radius: .75rem; font: inherit; background: white; color: inherit; }
+.order-submit { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); width: 100%; }
+.order-submit:disabled { background: #81695b; cursor: default; }
+.summary { white-space: pre-wrap; user-select: text; margin: .75rem 0; }
+article [role="alert"]:empty { margin: 0; }

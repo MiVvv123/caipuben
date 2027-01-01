@@ -1,5 +1,6 @@
 import { recipeFields } from './fields.js';
 import { saveNote } from './notes.js';
+import { makeOrder, timestampOrder } from './orders.js';
 import { imageChanges, orphanIds, PhotoConflict } from './photos.js';
 
 export function recipeName(value) {
@@ -43,7 +44,10 @@ function changed(recipe, patch) {
   return { ...recipe, ...patch(recipe), updatedAt: Math.max(Date.now(), recipe.updatedAt + 1) };
 }
 
-export function memoryRecipes(initial = [], initialImages = []) {
+const newestFirst = (a, b) => b.createdAt - a.createdAt;
+
+export function memoryRecipes(initial = [], initialImages = [], initialOrders = []) {
+  const orders = new Map(structuredClone(initialOrders).map(order => [order.id, order]));
   const rows = new Map(structuredClone(initial).map(row => [row.id, row]));
   const images = new Map(structuredClone(initialImages).map(image => [image.id, image]));
   function save(row, photos) {
@@ -59,7 +63,14 @@ export function memoryRecipes(initial = [], initialImages = []) {
     for (const id of orphanIds([...rows.values()], [...images.keys()])) images.delete(id);
   }
   return {
-    async list() { return structuredClone([...rows.values()]).sort((a, b) => b.createdAt - a.createdAt); },
+    async orders() { return structuredClone([...orders.values()]).sort(newestFirst); },
+    async submitOrder(selection, details) {
+      const order = timestampOrder(makeOrder(selection, details), orders.values());
+      orders.set(order.id, order);
+      return structuredClone(order);
+    },
+    async removeOrder(id) { orders.delete(id); },
+    async list() { return structuredClone([...rows.values()]).sort(newestFirst); },
     async get(id) { return structuredClone(rows.get(id)); },
     async image(id) { return structuredClone(images.get(id)); },
     async add(name, fields = {}, photos = []) {
@@ -107,16 +118,16 @@ function registerImages(row, photos, insert) {
 }
 
 export function indexedRecipes() {
-  async function run(mode, operation) {
+  async function run(mode, operation, stores = ['recipes', 'images']) {
     const db = await openDatabase();
     try {
-      const tx = db.transaction(['recipes', 'images'], mode);
+      const tx = db.transaction(stores, mode);
       const committed = new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(tx.error);
       });
       try {
-        const value = await operation(tx.objectStore('recipes'), tx.objectStore('images'));
+        const value = await operation(...stores.map(name => tx.objectStore(name)));
         await committed;
         return value;
       } catch (error) {
@@ -131,6 +142,19 @@ export function indexedRecipes() {
   }
 
   return {
+    orders: () => run('readonly', async store => {
+      const rows = await result(store.getAll());
+      return rows.sort(newestFirst);
+    }, ['orders']),
+    async submitOrder(selection, details) {
+      const draft = makeOrder(selection, details);
+      return run('readwrite', async store => {
+        const order = timestampOrder(draft, await result(store.getAll()));
+        await result(store.add(order));
+        return order;
+      }, ['orders']);
+    },
+    removeOrder: id => run('readwrite', store => result(store.delete(id)), ['orders']),
     list: () => run('readonly', async store => (await result(store.index('createdAt').getAll())).reverse()),
     get: id => run('readonly', store => result(store.get(id))),
     image: id => run('readonly', (_, images) => result(images.get(id))),
