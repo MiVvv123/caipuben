@@ -72,8 +72,8 @@ export function backupService(recipes, environment = globalThis) {
   }
 
   function clear() {
-    const { owner, repo, checkpoint, lastSuccess } = state;
-    const next = { ...defaults, owner, repo, checkpoint, lastSuccess };
+    const { owner, repo, checkpoint, pending, lastSuccess } = state;
+    const next = { ...defaults, owner, repo, checkpoint, pending, lastSuccess };
     try {
       environment.localStorage.removeItem(key);
     } catch {

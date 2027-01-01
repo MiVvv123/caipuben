@@ -140,3 +140,22 @@ test('本机设置、连接测试、手动备份、清除令牌及目标隔离',
   service.configure({ ...config, repo: 'another' });
   assert.equal(service.read().checkpoint, undefined);
 });
+
+test('响应丢失后清除令牌再连接同一仓库，仍认领已成功的提交', async () => {
+  let stored;
+  const localStorage = { getItem: () => stored, setItem: (_, value) => { stored = value; }, removeItem: () => { stored = null; } };
+  const { fetch, calls } = server();
+  const service = backupService(memoryRecipes(), { localStorage, fetch: async (...args) => {
+    const response = await fetch(...args);
+    if (args[1].method === 'PATCH') throw Error('断网');
+    return response;
+  } });
+  service.configure(config);
+  await service.manual();
+  service.clear();
+  assert.ok(!stored.includes(config.token));
+  service.configure(config);
+  await service.manual();
+  assert.equal(service.read().status, '已成功');
+  assert.equal(calls.filter(call => call.method === 'PATCH').length, 1);
+});
