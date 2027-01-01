@@ -21,18 +21,24 @@ export async function describeSnapshot({ recipes, orders, images }) {
   return { data, fingerprint: await digest(new Blob([JSON.stringify(data)])) };
 }
 
-export async function uploadSnapshot(client, snapshot, previous = {}) {
+export async function uploadSnapshot(client, snapshot, previous = {}, beforeAdvance = () => {}, pending) {
   const { branch, head } = await client.connect();
   const commit = await client.get(`/git/commits/${head}`);
   const base = commit.tree.sha;
   const remote = await client.get(`/git/trees/${base}?recursive=1`);
   if (remote.truncated) throw stopBackup('仓库目录过大，请使用专用备份仓库');
   const files = new Map(remote.tree.map(file => [file.path, file.sha]));
-  const hasBackup = files.has('manifest.json');
+  const manifestSha = files.get('manifest.json');
+  if (pending?.manifestSha && pending.manifestSha === manifestSha) previous = pending;
   // 设备首次连接已有备份，或另一设备已推进远端时，不能直接覆盖。
-  if (hasBackup && previous.head !== head) throw stopBackup('远端已有其他备份，请先从备份恢复');
+  if (manifestSha && previous.head !== head && previous.manifestSha !== manifestSha) {
+    throw stopBackup('远端已有其他备份，请先从备份恢复');
+  }
   const { data, fingerprint } = await describeSnapshot(snapshot);
-  if (hasBackup && previous.fingerprint === fingerprint) return previous;
+  if (manifestSha && previous.fingerprint === fingerprint && data.images.every(image => {
+    const sha = previous.uploaded?.[image.id]?.sha;
+    return sha && files.get(`images/${image.id}.jpg`) === sha;
+  })) return { ...previous, head, manifestSha };
 
   const tree = [];
   const uploaded = {};
@@ -59,6 +65,8 @@ export async function uploadSnapshot(client, snapshot, previous = {}) {
   tree.push(entry('manifest.json', blob.sha));
   const next = await client.post('/git/trees', { base_tree: base, tree });
   const saved = await client.post('/git/commits', { message: '菜谱本备份', tree: next.sha, parents: [head] });
+  const checkpoint = { head: saved.sha, manifestSha: blob.sha, fingerprint, uploaded };
+  beforeAdvance(checkpoint);
   await client.advance(branch, saved.sha);
-  return { head: saved.sha, fingerprint, uploaded };
+  return checkpoint;
 }

@@ -84,6 +84,35 @@ test('拒绝公开和内部仓库，空设备不可覆盖已有清单', async ()
   assert.ok(calls.every(call => call.method === 'GET'));
 });
 
+test('更新分支已成功但响应丢失时，下一次按远端清单确认，不重复提交', async () => {
+  const { api, calls } = server();
+  let pending;
+  const interrupted = { ...api, async advance(...args) { await api.advance(...args); throw Error('网络中断'); } };
+  await assert.rejects(uploadSnapshot(interrupted, empty, {}, value => { pending = value; }));
+  const saved = await uploadSnapshot(api, empty, {}, undefined, pending);
+  assert.equal(saved.head, pending.head);
+  assert.equal(calls.filter(call => call.method === 'PATCH').length, 1);
+  await uploadSnapshot(api, empty, { ...saved, head: 'earlier' });
+  assert.equal(calls.filter(call => call.method === 'PATCH').length, 1);
+});
+
+test('勾选自动备份时测试连接仍只读，轮换令牌不丢待备份截止时间', async () => {
+  let stored;
+  const localStorage = { getItem: () => stored, setItem: (_, value) => { stored = value; }, removeItem: () => { stored = null; } };
+  const { fetch, calls } = server();
+  const service = backupService(memoryRecipes(), { fetch, localStorage });
+  const target = { ...config, enabled: true };
+  await service.test(target);
+  assert.equal(stored, undefined);
+  assert.ok(calls.every(call => call.method === 'GET'));
+  service.configure(target);
+  service.changed();
+  const { dueAt } = service.read();
+  service.configure({ ...target, token: 'second-mock' });
+  assert.equal(service.read().dueAt, dueAt);
+  service.clear();
+});
+
 test('错误映射不回显服务端内容或请求细节', async () => {
   for (const [status, pattern] of [[401, /令牌/], [403, /权限/], [404, /找不到/], [409, /冲突/], [0, /网络/]]) {
     const api = github(config, { fetch: async () => {

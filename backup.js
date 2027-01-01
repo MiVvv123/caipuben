@@ -38,8 +38,10 @@ export function backupService(recipes, environment = globalThis) {
       if (signal.aborted) return;
       const api = client();
       const snapshot = await recipes.snapshot();
-      const checkpoint = await uploadSnapshot(api, snapshot, state.checkpoint);
-      if (!signal.aborted) patch({ checkpoint });
+      const checkpoint = await uploadSnapshot(api, snapshot, state.checkpoint, pending => {
+        if (!signal.aborted) patch({ pending });
+      }, state.pending);
+      if (!signal.aborted) patch({ checkpoint, pending: null });
     };
     const locks = environment.navigator?.locks;
     return locks ? locks.request(key, run) : run();
@@ -57,10 +59,16 @@ export function backupService(recipes, environment = globalThis) {
     const same = owner === state.owner && repo === state.repo;
     if (same && token === state.token && enabled === state.enabled) return;
     const next = { ...defaults, ...target };
-    if (same) Object.assign(next, { checkpoint: state.checkpoint, lastSuccess: state.lastSuccess });
+    if (same) {
+      Object.assign(next, { checkpoint: state.checkpoint, pending: state.pending, lastSuccess: state.lastSuccess });
+      if (enabled && state.enabled && state.status === '待备份') {
+        Object.assign(next, { status: '待备份', dueAt: state.dueAt });
+      }
+    }
     write(next, true);
     cancel();
-    schedule.start();
+    if (enabled && same && next.status !== '待备份') schedule.changed();
+    else schedule.start();
   }
 
   function clear() {
@@ -83,9 +91,10 @@ export function backupService(recipes, environment = globalThis) {
     for (const listener of listeners) listener();
     if (state.status !== '备份中') schedule.start();
   });
-  schedule.start();
+  schedule.start(true);
   return {
-    read, configure, clear, test: () => client().connect(), manual: schedule.manual, changed: schedule.changed,
+    read, configure, clear, test: (target = state) => github(target, { fetch: environment.fetch }).connect(),
+    manual: schedule.manual, changed: schedule.changed,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -17,11 +17,17 @@ export function backupSchedule({ read, patch, upload, now = Date.now, setTimer =
     }, Math.max(0, dueAt - now()));
   }
 
-  function start() {
+  function start(launch = false) {
     clear();
     const { enabled, status, dueAt, lastSuccess } = read();
     if (!enabled || (running && activeGeneration === generation)) return;
-    if (status === '失败' && !dueAt) return;
+    if (status === '失败' && !dueAt) {
+      if (launch && lastSuccess && now() - lastSuccess >= day) {
+        patch({ retries: 0 });
+        schedule(now());
+      }
+      return;
+    }
     if (status === '待备份' || status === '备份中' || status === '失败') {
       schedule(dueAt || now());
     } else {

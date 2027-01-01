@@ -55,22 +55,23 @@ test('仅回填非敏感字段；保存时空白沿用原令牌，未勾选显�
   assert.match(ui.message.textContent, /已保存/);
 });
 
-test('切换目标不能复用令牌，测试和立即备份先保存当前输入', async () => {
+test('切换目标不能复用令牌，测试只读，立即备份先保存当前输入', async () => {
   const ui = setup();
   ui.repo.value = ' new ';
   await ui.test.onclick();
   assert.match(ui.alert.textContent, /重新输入/);
   ui.password.value = ' replacement ';
   await ui.test.onclick();
-  assert.equal(ui.password.value, '');
+  assert.equal(ui.password.value, ' replacement ');
   assert.match(ui.message.textContent, /连接成功/);
   ui.owner.value = 'org';
+  ui.password.value = '';
   await ui.manual.onclick();
   assert.match(ui.alert.textContent, /重新输入/);
   ui.password.value = 'another';
   await ui.manual.onclick();
   assert.deepEqual(ui.calls, [
-    { owner: 'me', repo: 'new', enabled: true, token: 'replacement' }, 'test',
+    'test',
     { owner: 'org', repo: 'new', enabled: true, token: 'another' }, 'manual',
   ]);
   assert.doesNotMatch(ui.state.textContent, /replacement|another/);
@@ -113,7 +114,7 @@ test('清除不保存草稿，旧连接结果不能覆盖清除提示', async ()
   await ui.clear.onclick();
   finish();
   await pending;
-  assert.equal(ui.calls.length, 1);
+  assert.equal(ui.calls.length, 0);
   assert.equal(ui.enabled.checked, false);
   assert.equal(ui.password.value, '');
   assert.match(ui.message.textContent, /已清除/);

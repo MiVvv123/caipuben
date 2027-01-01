@@ -51,6 +51,13 @@ test('重开恢复中断的上传，即使最近已成功过', async t => {
   assert.equal(s.calls.length, 1);
 });
 
+test('重试耗尽后若上次成功已超过一天，新启动仍会补传', async t => {
+  const s = setup(t, { status: '失败', retries: 3, lastSuccess: day - 1 });
+  s.start(true); await s.tick(0);
+  assert.equal(s.calls.length, 1);
+  assert.equal(s.state.status, '已成功');
+});
+
 test('关闭自动备份仍可手动上传，之后不自动调度', async t => {
   const s = setup(t, { enabled: false });
   s.start(); s.changed(); await s.tick(day);

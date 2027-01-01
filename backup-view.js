@@ -28,15 +28,14 @@ export function showBackup(container, backup) {
     alert.textContent = message.textContent = '';
   }
 
-  function save() {
+  function draft() {
     const saved = backup.read();
     const target = { owner: owner.value.trim(), repo: repo.value.trim() };
     const token = password.value.trim();
     if (!token && saved.token && (target.owner !== saved.owner || target.repo !== saved.repo)) {
       throw Error('更换备份目标时，请重新输入 token。');
     }
-    backup.configure({ ...target, token: token || saved.token, enabled: enabled.checked });
-    password.value = '';
+    return { ...target, token: token || saved.token, enabled: enabled.checked };
   }
 
   async function run(action) {
@@ -50,12 +49,15 @@ export function showBackup(container, backup) {
         message.textContent = '已清除本机 token，自动备份已关闭。';
         return;
       }
-      save();
       if (action === 'test') {
         message.textContent = '正在测试连接…';
-        await backup.test();
+        await backup.test(draft());
         if (current === revision) message.textContent = '连接成功。';
-      } else if (action === 'manual') {
+        return;
+      }
+      backup.configure(draft());
+      password.value = '';
+      if (action === 'manual') {
         await backup.manual();
       } else {
         message.textContent = '配置已保存。';
