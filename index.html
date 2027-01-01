@@ -39,6 +39,15 @@
     <h1></h1>
     <form novalidate>
       <label>菜名<input name="name" required></label>
+      <section>
+        <h2>成品图片</h2>
+        <div class="photo-pickers">
+          <label>拍照<input type="file" accept="image/*" capture="environment"></label>
+          <label>选择图片<input type="file" accept="image/*" multiple></label>
+        </div>
+        <div class="photo-status" role="status"></div>
+        <div class="photos"></div>
+      </section>
       <label>来源链接<input name="sourceUrl" type="url" placeholder="https://" aria-describedby="source-warning"></label>
       <p id="source-warning" role="status" hidden>链接无效，保存时将忽略本次链接修改。</p>
       <section>
@@ -59,6 +68,18 @@
       <div class="actions"><button type="submit" class="primary">保存</button><a>取消</a></div>
     </form>
   </template>
+  <template id="photo">
+    <div class="photo">
+      <img alt="成品预览">
+      <div>
+        <strong>封面</strong>
+        <button type="button" class="cover">设为封面</button>
+        <button type="button" class="previous">前移</button>
+        <button type="button" class="next">后移</button>
+        <button type="button" class="remove">移除</button>
+      </div>
+    </div>
+  </template>
   <template id="ingredient">
     <div class="ingredient">
       <input name="food" aria-label="食材名称" placeholder="名称"><input name="amount" aria-label="食材用量" placeholder="用量">
@@ -75,6 +96,7 @@
   </template>
   <template id="detail">
     <h1></h1>
+    <div class="gallery"></div>
     <div class="fields"></div>
     <section class="notes">
       <div class="actions"><h2>心得日志</h2><button class="write-note">写心得</button></div>
@@ -106,7 +128,11 @@
     <h1>我</h1>
     <a class="row" href="#/orders">点菜单</a>
     <a class="row" href="#/settings">设置</a>
-    <p>当前版本 <span id="release">v7</span> · <a href="./update.html">修复更新</a></p>
+    <p>当前版本 <span id="release">v8</span> · <a href="./update.html">修复更新</a></p>
+  </template>
+  <template id="settings">
+    <h1>设置</h1>
+    <p class="usage">暂时无法估算本地存储占用</p>
   </template>
   <template id="pending">
     <h1></h1>
